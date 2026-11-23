@@ -12,6 +12,7 @@
 
 <header class="topbar">
   <div class="tb-row">
+    <button id="wlBtn" class="btn-pill" onclick="toggleWatchlist()" title="لیست ارزها و قیمت‌ها" aria-label="لیست ارزها"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>لیست</span></button>
     <div class="brand">📊 کریپتو لنز</div>
     <div class="sym-box">
       <input id="symbolInput" type="text" value="BTCUSDT" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="نماد" oninput="refreshStar()" onkeydown="if(event.key==='Enter')loadData()" onchange="loadData()" />
@@ -23,7 +24,6 @@
       <optgroup label="ذخیره‌شده‌های من" id="savedCoinsGroup"></optgroup>
     </select>
     <button id="indBtn" class="btn-pill" onclick="openInd()" title="اندیکاتورها و تنظیمات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8"/><path d="M3 21h18"/></svg><span>اندیکاتورها</span></button>
-    <button id="wlBtn" class="btn-pill" onclick="toggleWatchlist()" title="لیست ارزها و قیمت‌ها" aria-label="لیست ارزها"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>لیست</span></button>
   </div>
   <div class="tb-row">
     <div class="iv-group" role="tablist" aria-label="تایم‌فریم">
@@ -68,7 +68,7 @@
   <div class="wl-backdrop" id="wlBackdrop" onclick="toggleWatchlist(false)"></div>
   <aside class="wl-aside" id="wlAside" aria-label="لیست ارزها">
     <div class="wl-head"><h3>لیست ارزها</h3>
-      <span class="wl-head-btns"><button id="wlPinBtn" class="icon-btn" onclick="toggleWlPin()" title="پین کردن (ثابت بماند)" aria-label="پین">📌</button><button class="icon-btn" onclick="toggleWatchlist(false)" title="بستن" aria-label="بستن">✕</button></span></div>
+      <span class="wl-head-btns"><button class="icon-btn" onclick="resetWlHidden()" title="بازنشانی لیست (برگرداندن حذف‌شده‌ها)" aria-label="بازنشانی لیست">↺</button><button class="icon-btn" onclick="toggleWatchlist(false)" title="بستن" aria-label="بستن">✕</button></span></div>
     <div class="wl-tools"><input id="wlSearch" type="text" placeholder="جستجوی ارز…" oninput="onWlSearch(this.value)" aria-label="جستجو">
       <select id="wlSort" onchange="onWlSort(this.value)" aria-label="مرتب‌سازی"><option value="default">ترتیب پیش‌فرض</option><option value="change">بیشترین رشد ۲۴h</option><option value="volume">بیشترین حجم</option></select></div>
     <div class="wl-list" id="wlList"></div>
