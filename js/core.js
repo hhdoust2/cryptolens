@@ -84,6 +84,7 @@ function defaultSettings() {
     mom:   { on: false, period: 10 },
     mfi:   { on: false, period: 14 },
     paneOrder: [],
+    watchlist: { open: false, pinned: false, sort: 'default' },
     customIndicators: []
   };
 }
@@ -153,6 +154,8 @@ function sanitizeSettings(raw, imported) {
   o.roc = { on: toBool(ro.on, false), period: toInt(ro.period, 9, 1, 500) };
   o.adx = { on: toBool(ad.on, false), period: toInt(ad.period, 14, 2, 100) };
   o.customIndicators = sanitizeScripts(raw.customIndicators, imported);
+  const wl = raw.watchlist || {};
+  o.watchlist = { open: toBool(wl.open, false), pinned: toBool(wl.pinned, false), sort: ['default', 'change', 'volume'].includes(wl.sort) ? wl.sort : 'default' };
   return o;
 }
 function saveSettings() {
@@ -269,7 +272,7 @@ function updSetting(k, v) {
   if (k === 'fibLevels') v = String(v).split(/[\s,،]+/).map(parseFloat).filter(isFinite);
   S[k] = v; S = sanitizeSettings(S); saveSettings(); updateMagnetBtn(); drawVersion++;
   if (k === 'tz' && lastCandles.length) renderAll(false);
-  if (k === 'refresh') startAutoRefresh();
+  if (k === 'refresh') { startAutoRefresh(); if (typeof startWlAutoRefresh === 'function') startWlAutoRefresh(); }
   if (k === 'chartType') { updateHaBtn(); if (lastCandles.length) renderAll(false); }
   renderPanel();
   if (k === 'limit') loadData();
