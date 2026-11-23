@@ -1,11 +1,25 @@
-// js/watchlist.js — سایدبار لیست ارزها و قیمت‌ها (مثل TradingView): پین ثابت یا کشویی مخفی‌شونده
+// js/watchlist.js — سایدبار لیست ارزها و قیمت‌ها (مثل TradingView): دسکتاپ کنار چارت، موبایل کشویی
 // در سطح بالا هیچ دسترسی به DOM ندارد تا در Node قابل تست باشد؛ راه‌اندازی از main.js با initWatchlist انجام میشود.
 
 let wlRows = [], wlQuery = '', wlBusy = false, wlTimer = null;
 
-// لیست ارزهای سایدبار: ارزهای برتر + ذخیره‌شده‌های کاربر (بدون تکرار)
-function wlSymbols() {
-  return [...new Set(TOP_COINS.concat(getSavedSymbols()))];
+// لیست ارزهای سایدبار: ارزهای برتر + ذخیره‌شده‌های کاربر، منهای حذف‌شده‌ها (hidden)
+function wlSymbols(hidden) {
+  const h = new Set(hidden || (S.watchlist && S.watchlist.hidden) || []);
+  return [...new Set(TOP_COINS.concat(getSavedSymbols()))].filter(s => !h.has(s));
+}
+// حذف ارز از لیست با ❌: از لیست و از ذخیره‌شده‌ها برداشته میشود؛ برگرداندن با ⭐ یا بازنشانی
+function removeWlSymbol(sym) {
+  if (!SYMBOL_RE.test(sym)) return;
+  if (!S.watchlist.hidden.includes(sym)) S.watchlist.hidden = S.watchlist.hidden.concat(sym);
+  const saved = getSavedSymbols();
+  if (saved.includes(sym)) { setSavedSymbols(saved.filter(s => s !== sym)); populateSymbolDropdown(); refreshStar(); }
+  wlRows = wlRows.filter(r => r.symbol !== sym);
+  saveSettings(); renderWatchlist();
+}
+function resetWlHidden() {
+  S.watchlist.hidden = [];
+  saveSettings(); fetchWatchlist();
 }
 // مرتب‌سازی خالص (قابل تست): default = ترتیب ورودی، change = بیشترین رشد ۲۴ ساعته، volume = بیشترین حجم
 function wlSortRows(rows, sort) {
@@ -54,25 +68,23 @@ function renderWatchlist() {
   }
   el.innerHTML = rows.map(r => {
     const up = (r.change24h || 0) >= 0;
-    return `<button class="wl-row${r.symbol === lastSymbol ? ' cur' : ''}" onclick="selectWatchlistSymbol('${escHtml(r.symbol)}')">
+    return `<div class="wl-row${r.symbol === lastSymbol ? ' cur' : ''}" onclick="selectWatchlistSymbol('${escHtml(r.symbol)}')">
+      <button class="wl-del" onclick="event.stopPropagation();removeWlSymbol('${escHtml(r.symbol)}')" title="حذف از لیست" aria-label="حذف ${escHtml(r.symbol)}">✕</button>
       <span class="wl-sym">${escHtml(r.symbol)}${saved.has(r.symbol) ? ' ⭐' : ''}<small>حجم ${fxc(r.volume)}</small></span>
       <span class="wl-nums"><b dir="ltr">${wlFmtPrice(r.price)}</b><small class="${up ? 'up' : 'dn'}" dir="ltr">${up ? '▲' : '▼'}${Math.abs(r.change24h || 0).toFixed(2)}%</small></span>
-    </button>`;
+    </div>`;
   }).join('');
 }
 
 function applyWatchlistLayout() {
   const aside = document.getElementById('wlAside');
   if (!aside) return;
-  const open = !!S.watchlist.open, pinned = !!S.watchlist.pinned, mobile = window.innerWidth <= 768;
+  const open = !!S.watchlist.open, mobile = window.innerWidth <= 768;
   aside.classList.toggle('show', open);
-  aside.classList.toggle('pinned', pinned);
   const back = document.getElementById('wlBackdrop');
-  if (back) back.classList.toggle('show', open && (!pinned || mobile));
+  if (back) back.classList.toggle('show', open && mobile);   // دسکتاپ: کنار چارت (بدون بک‌دراپ)؛ موبایل: کشویی
   const btn = document.getElementById('wlBtn');
   if (btn) btn.classList.toggle('active', open);
-  const pin = document.getElementById('wlPinBtn');
-  if (pin) { pin.classList.toggle('active', pinned); pin.title = pinned ? 'برداشتن پین (کشویی شود)' : 'پین کردن (ثابت بماند)'; }
   if (typeof resizeChartsNow === 'function') requestAnimationFrame(() => resizeChartsNow());
 }
 function toggleWatchlist(force) {
@@ -80,15 +92,11 @@ function toggleWatchlist(force) {
   saveSettings(); applyWatchlistLayout();
   if (S.watchlist.open) fetchWatchlist();
 }
-function toggleWlPin() {
-  S.watchlist.pinned = !S.watchlist.pinned;
-  saveSettings(); applyWatchlistLayout();
-}
 function selectWatchlistSymbol(sym) {
   if (!SYMBOL_RE.test(sym)) return;
   document.getElementById('symbolInput').value = sym;
   refreshStar(); loadData(); renderWatchlist();
-  if (!S.watchlist.pinned) toggleWatchlist(false);   // حالت کشویی: بعد از انتخاب بسته شود
+  if (window.innerWidth <= 768) toggleWatchlist(false);   // موبایل (کشویی): بعد از انتخاب بسته شود؛ دسکتاپ کنار چارت میماند
 }
 function onWlSearch(v) { wlQuery = v; renderWatchlist(); }
 function onWlSort(v) { S.watchlist.sort = v; S = sanitizeSettings(S); saveSettings(); renderWatchlist(); }
@@ -104,6 +112,6 @@ function initWatchlist() {
   window.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    if (e.key === 'Escape' && S.watchlist.open && !S.watchlist.pinned) toggleWatchlist(false);
+    if (e.key === 'Escape' && S.watchlist.open) toggleWatchlist(false);
   });
 }
