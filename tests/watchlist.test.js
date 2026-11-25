@@ -20,10 +20,12 @@ test('wlFilterRows: جستجو بدون حساسیت به حروف', () => {
   assert.equal(X.wlFilterRows(rows, 'zzz').length, 0);
 });
 
-test('wlSymbols: ارزهای برتر بدون تکرار', () => {
+test('wlSymbols: ارزهای برتر بدون تکرار و بدون حذف‌شده‌ها', () => {
   const s = Array.from(X.wlSymbols());
   assert.ok(s.includes('BTCUSDT') && s.includes('PEPEUSDT'));
   assert.equal(new Set(s).size, s.length);
+  const h = Array.from(X.wlSymbols(['BTCUSDT']));
+  assert.ok(!h.includes('BTCUSDT') && h.includes('ETHUSDT'));
 });
 
 test('wlFmtPrice: قیمت PEPE صفر نمیشود', () => {
@@ -38,4 +40,6 @@ test('sanitizeSettings: تنظیمات سایدبار', () => {
   const o = X.sanitizeSettings({ watchlist: { open: true, pinned: true, sort: 'change' } });
   assert.equal(o.watchlist.open, true); assert.equal(o.watchlist.pinned, true); assert.equal(o.watchlist.sort, 'change');
   assert.equal(X.sanitizeSettings({ watchlist: { sort: 'evil' } }).watchlist.sort, 'default');
+  assert.deepEqual(Array.from(X.sanitizeSettings({ watchlist: { hidden: ['btcusdt', 'BTCUSDT', '<x>', 5] } }).watchlist.hidden), ['BTCUSDT']);
+  assert.deepEqual(Array.from(X.sanitizeSettings({}).watchlist.hidden), []);
 });
