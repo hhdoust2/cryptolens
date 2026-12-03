@@ -66,6 +66,43 @@ const INTERVALS = ['15m', '30m', '1h', '4h', '1d', '1w'];
 const ANCHOR_KEY_RE = new RegExp('^[A-Za-z0-9]{2,20}\\|(' + INTERVALS.join('|') + ')(\\|ha)?$');   // کلید لنگر OBV: نماد|تایم‌فریم(|ha)
 const OV_TYPES = { sma: 'SMA', ema: 'EMA', bb: 'Bollinger', vwap: 'VWAP', alligator: 'Alligator' };
 const OV_COLORS = ['#f59e0b', '#3b82f6', '#a855f7', '#14b8a6', '#ec4899', '#84cc16'];
+// نام و رنگ پیش‌فرض هر خط؛ پنل تنظیمات برای هرکدام یک انتخاب رنگ جدا نشان می‌دهد
+const LINE_DEFS = {
+  sma: [['SMA', '#f59e0b']], ema: [['EMA', '#3b82f6']],
+  bb: [['Mid', '#a855f7'], ['Up', '#a855f7'], ['Low', '#a855f7']],
+  vwap: [['VWAP', '#14b8a6']],
+  alligator: [['Jaw', '#2962ff'], ['Teeth', '#ef5350'], ['Lips', '#26a69a']],
+  volume: [['Up', '#26a69a'], ['Down', '#ef5350']],
+  rsi: [['RSI', '#ffc107']],
+  macd: [['MACD', '#2962ff'], ['Signal', '#ff6d00'], ['Hist +', '#26a69a'], ['Hist −', '#ef5350']],
+  stoch: [['%K', '#2962ff'], ['%D', '#ff6d00']], atr: [['ATR', '#ffc107']],
+  rsisma: [['RSI', '#ffc107'], ['SMA', '#3b82f6']],
+  obv: [['OBV', '#2962ff'], ['SMA', '#ff6d00']], roc: [['ROC', '#a855f7']],
+  adx: [['ADX', '#f59e0b'], ['+DI', '#26a69a'], ['−DI', '#ef5350']],
+  cci: [['CCI', '#2962ff']], wpr: [['%R', '#7e57c2']],
+  mom: [['MOM', '#ffa726']], mfi: [['MFI', '#00bcd4']],
+};
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+function defaultLineColors(key, baseColor) {
+  const defs = (LINE_DEFS[key] || []).map(d => d[1]);
+  if (COLOR_RE.test(baseColor || '')) {
+    if (key === 'bb') return defs.map(() => baseColor);
+    if (['sma', 'ema', 'vwap'].includes(key)) return [baseColor];
+  }
+  return defs;
+}
+function sanitizeLineColors(key, raw, baseColor) {
+  const defs = defaultLineColors(key, baseColor);
+  return defs.map((d, i) => Array.isArray(raw) && COLOR_RE.test(raw[i] || '') ? raw[i] : d);
+}
+function lineColor(key, cfg, i) {
+  return (cfg && Array.isArray(cfg.lineColors) && COLOR_RE.test(cfg.lineColors[i] || ''))
+    ? cfg.lineColors[i] : defaultLineColors(key, cfg && cfg.color)[i];
+}
+function hexToRgba(hex, alpha) {
+  const h = COLOR_RE.test(hex || '') ? hex : '#6b7280';
+  return `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${alpha})`;
+}
 const SYMBOL_RE = /^[A-Za-z0-9]{2,20}$/;
 let ovSeq = 0;
 
@@ -73,20 +110,20 @@ function defaultSettings() {
   return {
     v: 2, symbol: 'BTCUSDT', iv: '4h', limit: 500, paneH: {}, lockAll: false, magnet: true, drawColor: '#f59e0b',
     fibLevels: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618],
-    overlays: [], volume: { on: false },
-    rsi:   { on: true, period: 14, ob: 70, os: 30 },
-    macd:  { on: true, fast: 12, slow: 26, sig: 9 },
-    stoch: { on: false, k: 14, d: 3, smooth: 3 },
-    atr:   { on: false, period: 14 },
-    obv:   { on: false, sma: 20, anchors: {} },
-    rsisma: { on: false, period: 14, sma: 9, hi: 70, lo: 40 },
+    overlays: [], volume: { on: false, lineColors: defaultLineColors('volume') },
+    rsi:   { on: true, period: 14, ob: 70, os: 30, lineColors: defaultLineColors('rsi') },
+    macd:  { on: true, fast: 12, slow: 26, sig: 9, lineColors: defaultLineColors('macd') },
+    stoch: { on: false, k: 14, d: 3, smooth: 3, lineColors: defaultLineColors('stoch') },
+    atr:   { on: false, period: 14, lineColors: defaultLineColors('atr') },
+    obv:   { on: false, sma: 20, anchors: {}, lineColors: defaultLineColors('obv') },
+    rsisma: { on: false, period: 14, sma: 9, hi: 70, lo: 40, lineColors: defaultLineColors('rsisma') },
     tz: 'local', refresh: 60, chartType: 'candles',
-    roc:   { on: false, period: 9 },
-    adx:   { on: false, period: 14 },
-    cci:   { on: false, period: 20 },
-    wpr:   { on: false, period: 14 },
-    mom:   { on: false, period: 10 },
-    mfi:   { on: false, period: 14 },
+    roc:   { on: false, period: 9, lineColors: defaultLineColors('roc') },
+    adx:   { on: false, period: 14, lineColors: defaultLineColors('adx') },
+    cci:   { on: false, period: 20, lineColors: defaultLineColors('cci') },
+    wpr:   { on: false, period: 14, lineColors: defaultLineColors('wpr') },
+    mom:   { on: false, period: 10, lineColors: defaultLineColors('mom') },
+    mfi:   { on: false, period: 14, lineColors: defaultLineColors('mfi') },
     paneOrder: [],
     watchlist: { open: false, pinned: false, sort: 'default', hidden: [] },
     customIndicators: []
@@ -118,45 +155,50 @@ function sanitizeSettings(raw, imported) {
     if (f.length) o.fibLevels = f;
   }
   if (Array.isArray(raw.overlays)) {
-    o.overlays = raw.overlays.slice(0, 12).filter(x => x && OV_TYPES[x.type]).map((x, i) => ({
-      id: 'ov' + (++ovSeq), type: x.type, on: toBool(x.on, true),
-      period: toInt(x.period, 20, 1, 500), mult: toNum(x.mult, 2, 0.1, 10),
-      jaw: toInt(x.jaw, 13, 2, 200), teeth: toInt(x.teeth, 8, 2, 200), lips: toInt(x.lips, 5, 2, 200),
-      color: /^#[0-9a-fA-F]{6}$/.test(x.color) ? x.color : OV_COLORS[i % OV_COLORS.length]
-    }));
+    o.overlays = raw.overlays.slice(0, 12).filter(x => x && OV_TYPES[x.type]).map((x, i) => {
+      const base = COLOR_RE.test(x.color || '') ? x.color : OV_COLORS[i % OV_COLORS.length];
+      const lineColors = sanitizeLineColors(x.type, x.lineColors, base);
+      return {
+        id: 'ov' + (++ovSeq), type: x.type, on: toBool(x.on, true),
+        period: toInt(x.period, 20, 1, 500), mult: toNum(x.mult, 2, 0.1, 10),
+        jaw: toInt(x.jaw, 13, 2, 200), teeth: toInt(x.teeth, 8, 2, 200), lips: toInt(x.lips, 5, 2, 200),
+        color: lineColors[0], lineColors,
+      };
+    });
   }
-  o.volume.on = toBool(raw.volume && raw.volume.on, false);
+  o.volume = { on: toBool(raw.volume && raw.volume.on, false),
+    lineColors: sanitizeLineColors('volume', raw.volume && raw.volume.lineColors) };
   const r = raw.rsi || {};
-  o.rsi = { on: toBool(r.on, true), period: toInt(r.period, 14, 2, 200), ob: toNum(r.ob, 70, 50, 100), os: toNum(r.os, 30, 0, 50) };
+  o.rsi = { on: toBool(r.on, true), period: toInt(r.period, 14, 2, 200), ob: toNum(r.ob, 70, 50, 100), os: toNum(r.os, 30, 0, 50), lineColors: sanitizeLineColors('rsi', r.lineColors) };
   if (o.rsi.os >= o.rsi.ob) { o.rsi.ob = 70; o.rsi.os = 30; }
   const m = raw.macd || {};
-  o.macd = { on: toBool(m.on, true), fast: toInt(m.fast, 12, 2, 200), slow: toInt(m.slow, 26, 3, 400), sig: toInt(m.sig, 9, 1, 200) };
+  o.macd = { on: toBool(m.on, true), fast: toInt(m.fast, 12, 2, 200), slow: toInt(m.slow, 26, 3, 400), sig: toInt(m.sig, 9, 1, 200), lineColors: sanitizeLineColors('macd', m.lineColors) };
   if (o.macd.fast >= o.macd.slow) { o.macd.fast = 12; o.macd.slow = 26; }
   const s = raw.stoch || {};
-  o.stoch = { on: toBool(s.on, false), k: toInt(s.k, 14, 2, 200), d: toInt(s.d, 3, 1, 50), smooth: toInt(s.smooth, 3, 1, 50) };
+  o.stoch = { on: toBool(s.on, false), k: toInt(s.k, 14, 2, 200), d: toInt(s.d, 3, 1, 50), smooth: toInt(s.smooth, 3, 1, 50), lineColors: sanitizeLineColors('stoch', s.lineColors) };
   const a = raw.atr || {};
-  o.atr = { on: toBool(a.on, false), period: toInt(a.period, 14, 2, 200) };
+  o.atr = { on: toBool(a.on, false), period: toInt(a.period, 14, 2, 200), lineColors: sanitizeLineColors('atr', a.lineColors) };
   const ob = raw.obv || {}, ro = raw.roc || {}, ad = raw.adx || {};
-  o.obv = { on: toBool(ob.on, false), sma: toInt(ob.sma, 20, 1, 500), anchors: {} };
+  o.obv = { on: toBool(ob.on, false), sma: toInt(ob.sma, 20, 1, 500), anchors: {}, lineColors: sanitizeLineColors('obv', ob.lineColors) };
   if (ob.anchors && typeof ob.anchors === 'object') Object.keys(ob.anchors).slice(0, 60).forEach(k => {
     const a = ob.anchors[k];
     if (ANCHOR_KEY_RE.test(k) && a && isFinite(a.t) && isFinite(a.v)) o.obv.anchors[k] = { t: +a.t, v: +a.v };
   });
   const mo = raw.mom || {}, mf = raw.mfi || {};
-  o.mom = { on: toBool(mo.on, false), period: toInt(mo.period, 10, 1, 500) };
-  o.mfi = { on: toBool(mf.on, false), period: toInt(mf.period, 14, 2, 300) };
+  o.mom = { on: toBool(mo.on, false), period: toInt(mo.period, 10, 1, 500), lineColors: sanitizeLineColors('mom', mo.lineColors) };
+  o.mfi = { on: toBool(mf.on, false), period: toInt(mf.period, 14, 2, 300), lineColors: sanitizeLineColors('mfi', mf.lineColors) };
   const cc = raw.cci || {}, wp = raw.wpr || {};
-  o.cci = { on: toBool(cc.on, false), period: toInt(cc.period, 20, 2, 300) };
-  o.wpr = { on: toBool(wp.on, false), period: toInt(wp.period, 14, 2, 300) };
+  o.cci = { on: toBool(cc.on, false), period: toInt(cc.period, 20, 2, 300), lineColors: sanitizeLineColors('cci', cc.lineColors) };
+  o.wpr = { on: toBool(wp.on, false), period: toInt(wp.period, 14, 2, 300), lineColors: sanitizeLineColors('wpr', wp.lineColors) };
   o.paneOrder = Array.isArray(raw.paneOrder) ? [...new Set(raw.paneOrder.filter(k => typeof k === 'string' && /^\w{1,40}$/.test(k) && k !== '__proto__'))].slice(0, 40) : [];
   const rs = raw.rsisma || {};
-  o.rsisma = { on: toBool(rs.on, false), period: toInt(rs.period, 14, 2, 200), sma: toInt(rs.sma, 9, 1, 500), hi: toNum(rs.hi, 70, 1, 100), lo: toNum(rs.lo, 40, 0, 99) };
+  o.rsisma = { on: toBool(rs.on, false), period: toInt(rs.period, 14, 2, 200), sma: toInt(rs.sma, 9, 1, 500), hi: toNum(rs.hi, 70, 1, 100), lo: toNum(rs.lo, 40, 0, 99), lineColors: sanitizeLineColors('rsisma', rs.lineColors) };
   if (o.rsisma.lo >= o.rsisma.hi) { o.rsisma.hi = 70; o.rsisma.lo = 40; }
   o.tz = raw.tz === 'utc' ? 'utc' : 'local';
   o.chartType = raw.chartType === 'ha' ? 'ha' : 'candles';
   o.refresh = [0, 15, 30, 60, 300].includes(+raw.refresh) ? +raw.refresh : 60;   // ثانیه؛ 0 = خاموش
-  o.roc = { on: toBool(ro.on, false), period: toInt(ro.period, 9, 1, 500) };
-  o.adx = { on: toBool(ad.on, false), period: toInt(ad.period, 14, 2, 100) };
+  o.roc = { on: toBool(ro.on, false), period: toInt(ro.period, 9, 1, 500), lineColors: sanitizeLineColors('roc', ro.lineColors) };
+  o.adx = { on: toBool(ad.on, false), period: toInt(ad.period, 14, 2, 100), lineColors: sanitizeLineColors('adx', ad.lineColors) };
   o.customIndicators = sanitizeScripts(raw.customIndicators, imported);
   const wl = raw.watchlist || {};
   o.watchlist = { open: toBool(wl.open, false), pinned: toBool(wl.pinned, false), sort: ['default', 'change', 'volume'].includes(wl.sort) ? wl.sort : 'default',

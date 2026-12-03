@@ -65,3 +65,25 @@ test('sanitizeSettings: نوع کندل و کلید لنگر OBV برای همه
   const a = { t: 1, v: 2 }, o = X.sanitizeSettings({ obv: { anchors: { 'BTCUSDT|15m': a, 'ETHUSDT|4h|ha': a, 'BTCUSDT|30m|ha': a, 'BTCUSDT|5m': a, 'BTCUSDT|4h|x': a } } });
   assert.deepEqual(Array.from(Object.keys(o.obv.anchors)).sort(), ['BTCUSDT|15m', 'BTCUSDT|30m|ha', 'ETHUSDT|4h|ha']);
 });
+
+test('sanitizeSettings: رنگ جداگانه هر خط اندیکاتور با پیش‌فرض و مهاجرت از تنظیمات قدیمی', () => {
+  const d = X.sanitizeSettings({});
+  assert.deepEqual(Array.from(d.rsisma.lineColors), ['#ffc107', '#3b82f6']);
+  assert.deepEqual(Array.from(d.macd.lineColors), ['#2962ff', '#ff6d00', '#26a69a', '#ef5350']);
+  assert.deepEqual(Array.from(d.adx.lineColors), ['#f59e0b', '#26a69a', '#ef5350']);
+  const o = X.sanitizeSettings({
+    rsisma: { lineColors: ['#111111', 'bad', '#222222'] },
+    overlays: [
+      { type: 'bb', color: '#fff3b0' },
+      { type: 'alligator', color: '#123456' },
+      { type: 'ema', color: '#654321', lineColors: ['#abcdef'] },
+    ],
+    volume: { on: true, lineColors: ['#00ff00', 'nope'] },
+  });
+  assert.deepEqual(Array.from(o.rsisma.lineColors), ['#111111', '#3b82f6']);
+  assert.deepEqual(Array.from(o.overlays[0].lineColors), ['#fff3b0', '#fff3b0', '#fff3b0']);
+  assert.deepEqual(Array.from(o.overlays[1].lineColors), ['#2962ff', '#ef5350', '#26a69a']);
+  assert.deepEqual(Array.from(o.overlays[2].lineColors), ['#abcdef']);
+  assert.equal(o.overlays[2].color, '#abcdef');
+  assert.deepEqual(Array.from(o.volume.lineColors), ['#00ff00', '#ef5350']);
+});

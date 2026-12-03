@@ -50,24 +50,25 @@ function renderOverlays(candles, times) {
   };
   S.overlays.filter(o => o.on).forEach(o => {
     if (o.type === 'sma' || o.type === 'ema') {
-      const v = o.type === 'sma' ? calcSMA(closes, o.period) : calcEMA(closes, o.period);
-      line(v, o.color);
-      overlayDefs.push({ label: `${OV_TYPES[o.type]} ${o.period} `, color: o.color, vals: v });
-      axisOverlayDefs.push({ vals: v, color: o.color });
+      const v = o.type === 'sma' ? calcSMA(closes, o.period) : calcEMA(closes, o.period), color = lineColor(o.type, o, 0);
+      line(v, color);
+      overlayDefs.push({ label: `${OV_TYPES[o.type]} ${o.period} `, color, vals: v });
+      axisOverlayDefs.push({ vals: v, color });
     } else if (o.type === 'bb') {
       const b = calcBB(closes, o.period, o.mult);
-      line(b.up, o.color, 1); line(b.lo, o.color, 1); line(b.mid, o.color, 1, 2);
-      overlayDefs.push({ label: `BB ${o.period},${o.mult} `, color: o.color, vals: b.mid });
-      axisOverlayDefs.push({ vals: b.up, color: o.color }, { vals: b.mid, color: o.color }, { vals: b.lo, color: o.color });
+      const midC = lineColor('bb', o, 0), upC = lineColor('bb', o, 1), loC = lineColor('bb', o, 2);
+      line(b.up, upC, 1); line(b.lo, loC, 1); line(b.mid, midC, 1, 2);
+      overlayDefs.push({ label: `BB ${o.period},${o.mult} `, color: midC, vals: b.mid });
+      axisOverlayDefs.push({ vals: b.up, color: upC }, { vals: b.mid, color: midC }, { vals: b.lo, color: loC });
     } else if (o.type === 'vwap') {
-      const v = calcVWAP(candles, currentIv);
-      line(v, o.color);
-      overlayDefs.push({ label: 'VWAP ', color: o.color, vals: v });
-      axisOverlayDefs.push({ vals: v, color: o.color });
+      const v = calcVWAP(candles, currentIv), color = lineColor('vwap', o, 0);
+      line(v, color);
+      overlayDefs.push({ label: 'VWAP ', color, vals: v });
+      axisOverlayDefs.push({ vals: v, color });
     } else if (o.type === 'alligator') {
       // Williams Alligator: سه SMMA از (H+L)/2 با جابه‌جایی رو به جلو؛ بخشی از خطوط به آینده‌ی چارت می‌رسد
       const al = calcAlligator(candles, o.jaw, o.teeth, o.lips), n = candles.length, step = IV_SEC[currentIv] || 1, lastT = candles[n - 1].time;
-      [['jaw', '#2962ff', 'Jaw'], ['teeth', '#ef5350', 'Teeth'], ['lips', '#26a69a', 'Lips']].forEach(([key, color, name]) => {
+      [['jaw', lineColor('alligator', o, 0), 'Jaw'], ['teeth', lineColor('alligator', o, 1), 'Teeth'], ['lips', lineColor('alligator', o, 2), 'Lips']].forEach(([key, color, name]) => {
         const off = ALLIGATOR_SHIFT[key], v = al[key], data = [], shifted = new Array(n).fill(null);
         for (let i = 0; i < n; i++) {
           if (v[i] == null) continue;
@@ -87,8 +88,8 @@ function renderOverlays(candles, times) {
       lastValueVisible: false, priceLineVisible: false });
     volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     volSeries.setData(candles.map((c, i) => ({ time: times[i], value: c.volume,
-      color: c.close >= c.open ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.45)' })));
-    overlayDefs.push({ label: 'Vol ', color: '#6b7280', vals: candles.map(c => c.volume), compact: true });
+      color: hexToRgba(lineColor('volume', S.volume, c.close >= c.open ? 0 : 1), 0.45) })));
+    overlayDefs.push({ label: 'Vol ', color: lineColor('volume', S.volume, 0), vals: candles.map(c => c.volume), compact: true });
   }
 }
 function updateOverlayLegend(idx) {
@@ -105,21 +106,21 @@ const EXTRA_DEFS = {
   stoch: {
     title: () => `Stoch (${S.stoch.k},${S.stoch.d},${S.stoch.smooth})`,
     build(ch) {
-      const k = ch.addLineSeries(withLevels({ color: '#2962ff', lineWidth: 1.5, priceLineVisible: false }, () => [20, 80]));
-      const d = ch.addLineSeries({ color: '#ff6d00', lineWidth: 1.5, priceLineVisible: false });
+      const k = ch.addLineSeries(withLevels({ color: lineColor('stoch', S.stoch, 0), lineWidth: 1.5, priceLineVisible: false }, () => [20, 80]));
+      const d = ch.addLineSeries({ color: lineColor('stoch', S.stoch, 1), lineWidth: 1.5, priceLineVisible: false });
       [80, 20].forEach(p => k.createPriceLine({ price: p, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
       return { k, d };
     },
     compute: c => calcStoch(c, S.stoch.k, S.stoch.d, S.stoch.smooth),
-    fill(sr, data, t) { sr.k.setData(toSeries(t, data.k)); sr.d.setData(toSeries(t, data.d)); },
-    legend: (data, i) => `<span style="color:#2962ff">%K ${fx(data.k[i])}</span> <span style="color:#ff6d00">%D ${fx(data.d[i])}</span>`
+    fill(sr, data, t) { sr.k.applyOptions({ color: lineColor('stoch', S.stoch, 0) }); sr.d.applyOptions({ color: lineColor('stoch', S.stoch, 1) }); sr.k.setData(toSeries(t, data.k)); sr.d.setData(toSeries(t, data.d)); },
+    legend: (data, i) => `<span style="color:${lineColor('stoch', S.stoch, 0)}">%K ${fx(data.k[i])}</span> <span style="color:${lineColor('stoch', S.stoch, 1)}">%D ${fx(data.d[i])}</span>`
   },
   atr: {
     title: () => `ATR (${S.atr.period})`,
-    build(ch) { return { a: ch.addLineSeries({ color: '#ffc107', lineWidth: 1.5, priceLineVisible: false }) }; },
+    build(ch) { return { a: ch.addLineSeries({ color: lineColor('atr', S.atr, 0), lineWidth: 1.5, priceLineVisible: false }) }; },
     compute: c => ({ a: calcATR(c, S.atr.period) }),
-    fill(sr, data, t) { sr.a.setData(toSeries(t, data.a)); },
-    legend: (data, i) => `<span style="color:#ffc107">${fx(data.a[i])}</span>`
+    fill(sr, data, t) { sr.a.applyOptions({ color: lineColor('atr', S.atr, 0) }); sr.a.setData(toSeries(t, data.a)); },
+    legend: (data, i) => `<span style="color:${lineColor('atr', S.atr, 0)}">${fx(data.a[i])}</span>`
   }
 };
 function syncExtraPane(key, on) {
@@ -338,8 +339,10 @@ function updateLegendByIndex(idx) {
   rsiEl.textContent = fmt(rsi);
   rsiEl.className = 'lg-val' + (rsi >= S.rsi.ob ? ' dn' : rsi <= S.rsi.os ? ' up' : '');
 
-  document.getElementById('lg-macd').textContent   = fmt(ml);
-  document.getElementById('lg-signal').textContent = fmt(sl);
+  const macdEl = document.getElementById('lg-macd'), signalEl = document.getElementById('lg-signal');
+  macdEl.textContent = fmt(ml); signalEl.textContent = fmt(sl);
+  if (macdEl.parentElement) macdEl.parentElement.style.color = lineColor('macd', S.macd, 0);
+  if (signalEl.parentElement) signalEl.parentElement.style.color = lineColor('macd', S.macd, 1);
   const histEl = document.getElementById('lg-hist');
   histEl.textContent = fmt(hl);
   histEl.className = 'lg-val ' + (hl >= 0 ? 'up' : 'dn');
@@ -397,12 +400,15 @@ function renderAll(resetView, quiet) {   // quiet: بروزرسانی بی‌ص�
     candleSeries.applyOptions({ priceFormat: { type: 'price', precision: lastPricePrecision, minMove: Math.pow(10, -lastPricePrecision) } });
     candleSeries.setData(candles.map((c, i) => ({ ...c, time: times[i] })));
     if (!quiet) priceChart.priceScale('right').applyOptions({ autoScale: true });
+    rsiSeries.applyOptions({ color: lineColor('rsi', S.rsi, 0) });
     rsiSeries.setData(toSeries(times, rsiArr));
     rsiOB.setData(times.map(t => ({ time: t, value: S.rsi.ob })));
     rsiOS.setData(times.map(t => ({ time: t, value: S.rsi.os })));
+    macdLineSeries.applyOptions({ color: lineColor('macd', S.macd, 0) });
+    macdSignalSeries.applyOptions({ color: lineColor('macd', S.macd, 1) });
     macdLineSeries.setData(toSeries(times, ml));
     macdSignalSeries.setData(toSeries(times, sl));
-    macdHistSeries.setData(times.map((t, i) => hl[i] != null ? { time: t, value: hl[i], color: hl[i] >= 0 ? '#26a69a' : '#ef5350' } : { time: t }));
+    macdHistSeries.setData(times.map((t, i) => hl[i] != null ? { time: t, value: hl[i], color: lineColor('macd', S.macd, hl[i] >= 0 ? 2 : 3) } : { time: t }));
     if (axisSeries) {   // نوار ساعت تا ۳۰ کندل آینده هم برچسب دارد (برای خطوط Alligator و فضای سمت راست)
       const step = IV_SEC[currentIv] || 1, lastT = candles[candles.length - 1].time;
       axisSeries.setData(times.concat(Array.from({ length: 30 }, (_, k) => dt(lastT + (k + 1) * step))).map(t => ({ time: t, value: 0 })));
@@ -526,8 +532,8 @@ const lineOpt = color => ({ color, lineWidth: 1.5, priceLineVisible: false });
 EXTRA_DEFS.obv = {
   title: d => `OBV (SMA ${S.obv.sma})` + (d && d.cal ? ' · همتراز با TV' : d && d.lost ? ' · ⚠ همترازی منقضی' : ''),
   build(ch) {
-    return { o: ch.addLineSeries({ ...lineOpt('#2962ff'), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }),
-             s: ch.addLineSeries({ ...lineOpt('#ff6d00'), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }) };
+    return { o: ch.addLineSeries({ ...lineOpt(lineColor('obv', S.obv, 0)), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }),
+             s: ch.addLineSeries({ ...lineOpt(lineColor('obv', S.obv, 1)), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }) };
   },
   compute: c => {
     const key = obvKey(), a0 = S.obv.anchors[key];
@@ -535,92 +541,92 @@ EXTRA_DEFS.obv = {
     if (r.matched && r.anchor && (!a0 || r.anchor.t !== a0.t)) { S.obv.anchors[key] = r.anchor; saveSettings(); }
     return { o: r.values, s: calcSMA(r.values, S.obv.sma), cal: r.matched, lost: !!a0 && !r.matched };
   },
-  fill(sr, d, t) { sr.o.setData(toSeries(t, d.o)); sr.s.setData(toSeries(t, d.s)); },
-  legend: (d, i) => `<span style="color:#2962ff">OBV ${fxc(d.o[i])}</span> <span style="color:#ff6d00">SMA ${fxc(d.s[i])}</span>`
+  fill(sr, d, t) { sr.o.applyOptions({ color: lineColor('obv', S.obv, 0) }); sr.s.applyOptions({ color: lineColor('obv', S.obv, 1) }); sr.o.setData(toSeries(t, d.o)); sr.s.setData(toSeries(t, d.s)); },
+  legend: (d, i) => `<span style="color:${lineColor('obv', S.obv, 0)}">OBV ${fxc(d.o[i])}</span> <span style="color:${lineColor('obv', S.obv, 1)}">SMA ${fxc(d.s[i])}</span>`
 };
 EXTRA_DEFS.rsisma = {
   title: () => `RSI (${S.rsisma.period}) SMA (${S.rsisma.sma})`,
   build(ch) {
-    const r = ch.addLineSeries(withLevels(lineOpt('#ffc107'), () => [S.rsisma.lo, S.rsisma.hi]));
-    return { r, m: ch.addLineSeries(lineOpt('#3b82f6')), lines: [] };
+    const r = ch.addLineSeries(withLevels(lineOpt(lineColor('rsisma', S.rsisma, 0)), () => [S.rsisma.lo, S.rsisma.hi]));
+    return { r, m: ch.addLineSeries(lineOpt(lineColor('rsisma', S.rsisma, 1))), lines: [] };
   },
   compute: c => {
     const cl = c.map(x => x.close), r = cl.length > S.rsisma.period ? calcRSI(cl, S.rsisma.period) : cl.map(() => null);
     return { r, m: calcSMA(r, S.rsisma.sma) };
   },
   fill(sr, d, t) {
-    sr.r.setData(toSeries(t, d.r)); sr.m.setData(toSeries(t, d.m));
+    sr.r.applyOptions({ color: lineColor('rsisma', S.rsisma, 0) }); sr.m.applyOptions({ color: lineColor('rsisma', S.rsisma, 1) }); sr.r.setData(toSeries(t, d.r)); sr.m.setData(toSeries(t, d.m));
     // خطوط سطح (پیش‌فرض ۷۰ و ۴۰) همراه عدد روی محور، با تغییر تنظیمات دوباره ساخته میشوند
     sr.lines.forEach(l => { try { sr.r.removePriceLine(l); } catch (e) {} });
     sr.lines = [[S.rsisma.hi, '#ef5350'], [S.rsisma.lo, '#26a69a']].map(([price, color]) =>
       sr.r.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
   },
-  legend: (d, i) => `<span style="color:#ffc107">RSI ${fx(d.r[i])}</span> <span style="color:#3b82f6">SMA ${fx(d.m[i])}</span>`
+  legend: (d, i) => `<span style="color:${lineColor('rsisma', S.rsisma, 0)}">RSI ${fx(d.r[i])}</span> <span style="color:${lineColor('rsisma', S.rsisma, 1)}">SMA ${fx(d.m[i])}</span>`
 };
 EXTRA_DEFS.cci = {
   title: () => `CCI (${S.cci.period})`,
   build(ch) {
-    const c = ch.addLineSeries(withLevels(lineOpt('#2962ff'), () => [100, -100]));
+    const c = ch.addLineSeries(withLevels(lineOpt(lineColor('cci', S.cci, 0)), () => [100, -100]));
     [[100, '#6b7280', true], [-100, '#6b7280', true], [0, '#374151', false]].forEach(([price, color, lbl]) =>
       c.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: lbl, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { c };
   },
   compute: cd => ({ c: calcCCI(cd, S.cci.period) }),
-  fill(sr, d, t) { sr.c.setData(toSeries(t, d.c)); },
-  legend: (d, i) => `<span style="color:#2962ff">${fx(d.c[i])}</span>`
+  fill(sr, d, t) { sr.c.applyOptions({ color: lineColor('cci', S.cci, 0) }); sr.c.setData(toSeries(t, d.c)); },
+  legend: (d, i) => `<span style="color:${lineColor('cci', S.cci, 0)}">${fx(d.c[i])}</span>`
 };
 EXTRA_DEFS.wpr = {
   title: () => `%R (${S.wpr.period})`,
   build(ch) {
-    const w = ch.addLineSeries(withLevels(lineOpt('#7e57c2'), () => [-20, -80]));
+    const w = ch.addLineSeries(withLevels(lineOpt(lineColor('wpr', S.wpr, 0)), () => [-20, -80]));
     [[-20, '#ef5350'], [-80, '#26a69a']].forEach(([price, color]) =>
       w.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { w };
   },
   compute: cd => ({ w: calcWPR(cd, S.wpr.period) }),
-  fill(sr, d, t) { sr.w.setData(toSeries(t, d.w)); },
-  legend: (d, i) => `<span style="color:#7e57c2">${fx(d.w[i])}</span>`
+  fill(sr, d, t) { sr.w.applyOptions({ color: lineColor('wpr', S.wpr, 0) }); sr.w.setData(toSeries(t, d.w)); },
+  legend: (d, i) => `<span style="color:${lineColor('wpr', S.wpr, 0)}">${fx(d.w[i])}</span>`
 };
 EXTRA_DEFS.mom = {
   title: () => `MOM (${S.mom.period})`,
   build(ch) {
-    const m = ch.addLineSeries(withLevels(lineOpt('#ffa726'), () => [0]));
+    const m = ch.addLineSeries(withLevels(lineOpt(lineColor('mom', S.mom, 0)), () => [0]));
     m.createPriceLine({ price: 0, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
     return { m };
   },
   compute: c => ({ m: calcMOM(c.map(x => x.close), S.mom.period) }),
-  fill(sr, d, t) { sr.m.setData(toSeries(t, d.m)); },
-  legend: (d, i) => `<span style="color:#ffa726">${fx(d.m[i])}</span>`
+  fill(sr, d, t) { sr.m.applyOptions({ color: lineColor('mom', S.mom, 0) }); sr.m.setData(toSeries(t, d.m)); },
+  legend: (d, i) => `<span style="color:${lineColor('mom', S.mom, 0)}">${fx(d.m[i])}</span>`
 };
 EXTRA_DEFS.mfi = {
   title: () => `MFI (${S.mfi.period})`,
   build(ch) {
-    const f = ch.addLineSeries(withLevels(lineOpt('#00bcd4'), () => [80, 20]));
+    const f = ch.addLineSeries(withLevels(lineOpt(lineColor('mfi', S.mfi, 0)), () => [80, 20]));
     [[80, '#ef5350'], [20, '#26a69a']].forEach(([price, color]) =>
       f.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { f };
   },
   compute: c => ({ f: calcMFI(c, S.mfi.period) }),
-  fill(sr, d, t) { sr.f.setData(toSeries(t, d.f)); },
-  legend: (d, i) => `<span style="color:#00bcd4">${fx(d.f[i])}</span>`
+  fill(sr, d, t) { sr.f.applyOptions({ color: lineColor('mfi', S.mfi, 0) }); sr.f.setData(toSeries(t, d.f)); },
+  legend: (d, i) => `<span style="color:${lineColor('mfi', S.mfi, 0)}">${fx(d.f[i])}</span>`
 };
 EXTRA_DEFS.roc = {
   title: () => `ROC (${S.roc.period})`,
-  build(ch) { const r = ch.addLineSeries(withLevels(lineOpt('#a855f7'), () => [0])); r.createPriceLine({ price: 0, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }); return { r }; },
+  build(ch) { const r = ch.addLineSeries(withLevels(lineOpt(lineColor('roc', S.roc, 0)), () => [0])); r.createPriceLine({ price: 0, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }); return { r }; },
   compute: c => ({ r: calcROC(c.map(x => x.close), S.roc.period) }),
-  fill(sr, d, t) { sr.r.setData(toSeries(t, d.r)); },
-  legend: (d, i) => `<span style="color:#a855f7">${fx(d.r[i])}%</span>`
+  fill(sr, d, t) { sr.r.applyOptions({ color: lineColor('roc', S.roc, 0) }); sr.r.setData(toSeries(t, d.r)); },
+  legend: (d, i) => `<span style="color:${lineColor('roc', S.roc, 0)}">${fx(d.r[i])}%</span>`
 };
 EXTRA_DEFS.adx = {
   title: () => `ADX (${S.adx.period})`,
   build(ch) {
-    const a = ch.addLineSeries(withLevels({ ...lineOpt('#f59e0b'), lineWidth: 2 }, () => [25]));
+    const a = ch.addLineSeries(withLevels({ ...lineOpt(lineColor('adx', S.adx, 0)), lineWidth: 2 }, () => [25]));
     a.createPriceLine({ price: 25, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    return { a, p: ch.addLineSeries(lineOpt('#26a69a')), m: ch.addLineSeries(lineOpt('#ef5350')) };
+    return { a, p: ch.addLineSeries(lineOpt(lineColor('adx', S.adx, 1))), m: ch.addLineSeries(lineOpt(lineColor('adx', S.adx, 2))) };
   },
   compute: c => { const r = calcADX(c, S.adx.period); return { a: r.adx, p: r.pdi, m: r.mdi }; },
-  fill(sr, d, t) { sr.a.setData(toSeries(t, d.a)); sr.p.setData(toSeries(t, d.p)); sr.m.setData(toSeries(t, d.m)); },
-  legend: (d, i) => `<span style="color:#f59e0b">ADX ${fx(d.a[i])}</span> <span style="color:#26a69a">+DI ${fx(d.p[i])}</span> <span style="color:#ef5350">−DI ${fx(d.m[i])}</span>`
+  fill(sr, d, t) { sr.a.applyOptions({ color: lineColor('adx', S.adx, 0) }); sr.p.applyOptions({ color: lineColor('adx', S.adx, 1) }); sr.m.applyOptions({ color: lineColor('adx', S.adx, 2) }); sr.a.setData(toSeries(t, d.a)); sr.p.setData(toSeries(t, d.p)); sr.m.setData(toSeries(t, d.m)); },
+  legend: (d, i) => `<span style="color:${lineColor('adx', S.adx, 0)}">ADX ${fx(d.a[i])}</span> <span style="color:${lineColor('adx', S.adx, 1)}">+DI ${fx(d.p[i])}</span> <span style="color:${lineColor('adx', S.adx, 2)}">−DI ${fx(d.m[i])}</span>`
 };
 
 // پهنای محور قیمت همه‌ی چارت‌ها یکسان میشه تا کندل‌ها و اندیکاتورها دقیقاً زیر هم بیفتن

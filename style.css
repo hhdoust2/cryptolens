@@ -227,7 +227,7 @@ header.topbar {
   align-items:flex-start; justify-content:center; padding:16px 8px; overflow-y:auto; }
 .ind-overlay.show { display:flex; }
 .ind-modal { background:var(--surface); border:1px solid var(--border); border-radius:12px;
-  width:100%; max-width:680px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  width:100%; max-width:720px; padding:16px; display:flex; flex-direction:column; gap:12px; }
 .ind-head { display:flex; align-items:center; justify-content:space-between; }
 .ind-head h3 { font-size:.95rem; color:#fff; }
 .ind-sec { border-top:1px solid var(--border); padding-top:10px; }
@@ -238,6 +238,36 @@ header.topbar {
 .ind-row input[type=number] { width:64px; direction:ltr; }
 .ind-row input[type=color] { width:34px; height:28px; padding:0; border:none; background:none; }
 .ind-row input[type=checkbox] { accent-color:var(--accent); width:16px; height:16px; }
+/* کارت هر اندیکاتور مثل اپ: سطر نام، سطر مشخصه‌ها، سطر رنگ هر خط */
+.ind-card { background:rgba(255,255,255,.02); border:1px solid var(--border); border-radius:10px;
+  padding:10px 12px; margin-bottom:8px; }
+.ind-title-row { display:flex; align-items:center; gap:8px; min-height:30px; }
+.ind-title-row input[type=checkbox] { accent-color:var(--accent); width:18px; height:18px; flex:none; cursor:pointer; }
+.ind-title-row .nm { flex:1; min-width:0; font-weight:700; color:#fff; direction:ltr; text-align:right; }
+.ind-title-row .tag { direction:rtl; }
+.ind-del { flex:none; padding:4px 8px; }
+.ind-params-row, .ind-colors-row { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap;
+  margin-top:8px; padding-inline-start:26px; font-size:.8rem; }
+.ind-params-row label { display:flex; align-items:center; gap:5px; color:var(--muted); }
+.ind-params-row input[type=number] { width:64px; direction:ltr; padding:5px 7px; }
+.ind-params-row select { padding:5px 7px; }
+.ind-colors-row { border-top:1px dashed rgba(255,255,255,.08); padding-top:8px; }
+.ind-row-label { color:var(--muted); font-size:.72rem; min-width:52px; }
+.line-color { display:inline-flex; align-items:center; gap:5px; color:var(--muted);
+  font-size:.72rem; direction:ltr; cursor:pointer; }
+.line-color input[type=color] { -webkit-appearance:none; appearance:none; width:26px; height:26px;
+  padding:0; border:1px solid var(--border); border-radius:50%; background:none; cursor:pointer; overflow:hidden; }
+.line-color input[type=color]::-webkit-color-swatch-wrapper { padding:0; }
+.line-color input[type=color]::-webkit-color-swatch { border:none; border-radius:50%; }
+.line-color input[type=color]::-moz-color-swatch { border:none; border-radius:50%; }
+.ind-extra-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex-basis:100%; }
+.ind-extra-row label { display:flex; align-items:center; gap:5px; color:var(--muted); }
+.ind-general-row { padding-inline-start:0; }
+@media (max-width:560px) {
+  .ind-modal { padding:12px; }
+  .ind-params-row, .ind-colors-row { padding-inline-start:0; }
+  .ind-params-row input[type=number] { width:58px; }
+}
 .ind-add { display:flex; gap:6px; flex-wrap:wrap; }
 .ind-modal textarea { width:100%; height:64px; direction:ltr; font-size:.72rem; margin-top:8px;
   background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px; resize:vertical; }
