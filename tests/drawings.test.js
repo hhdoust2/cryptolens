@@ -20,10 +20,25 @@ test('posStats ورودی نامعتبر: null', () => {
   assert.equal(D.posStats(100, 110, 95, true).rr.toFixed(2), '2.00');
 });
 
-test('deoverlapChips: برچسب‌های هم‌پوشان ۱۸ پیکسل فاصله می‌گیرند', () => {
+test('deoverlapChips: دسته‌ی هم‌پوشان حول مقدار واقعی وسط‌چین می‌شود، نه اینکه همه پایین رانده شوند', () => {
   const out = D.deoverlapChips(
     [{ y: 100, price: 1, color: '#fff' }, { y: 105, price: 2, color: '#fff' }, { y: 110, price: 3, color: '#fff' }], 500);
-  assert.deepEqual(out.map(c => c.y), [100, 118, 136]);
+  assert.deepEqual(out.map(c => c.y), [87, 105, 123]);
+});
+test('deoverlapChips: برچسب قیمت آخر روی خط خودش می‌ماند و بقیه دور آن می‌نشینند', () => {
+  const out = D.deoverlapChips([
+    { y: 100, price: 1, color: '#fff' },
+    { y: 102, price: 2, color: '#26a69a', weight: 100 },
+    { y: 104, price: 3, color: '#fff' },
+  ], 500);
+  assert.deepEqual(out.map(c => c.y), [84, 102, 120]);
+});
+test('axisLabelTextColor: روی رنگ روشن متن تیره و روی رنگ تیره متن سفید', () => {
+  assert.equal(D.axisLabelTextColor('#fff9c4'), '#111827');
+  assert.equal(D.axisLabelTextColor('#ffc107'), '#111827');
+  assert.equal(D.axisLabelTextColor('#26a69a'), '#fff');
+  assert.equal(D.axisLabelTextColor('#ef5350'), '#fff');
+  assert.equal(D.axisLabelTextColor('#2962ff'), '#fff');
 });
 test('deoverlapChips: خارج از محدوده حذف و مرتب می‌شوند', () => {
   const out = D.deoverlapChips(
@@ -77,9 +92,18 @@ test('deoverlapChips: برچسب پایین پنل به بالا کشیده می
   assert.ok(out.every(c => c.y <= 491), 'none past bottom');
   assert.deepEqual(out.map(c => c.y), [455, 473, 491]);
 });
-test('deoverlapChips: دسته‌ی بلندتر از پنل از بالا چسبانده می‌شود', () => {
+test('deoverlapChips: دسته‌ی بلندتر از پنل برچسب بیرون از پنل نشان نمی‌دهد', () => {
   const chips = Array.from({ length: 10 }, (_, i) => ({ y: 90 + i * 5, price: i, color: '#fff' }));
   const out = D.deoverlapChips(chips, 100);
-  assert.ok(out.every(c => c.y >= -9 && c.y <= 109));
+  assert.ok(out.length > 0);
+  assert.ok(out.every(c => c.y >= 9 && c.y <= 91));
   for (let i = 1; i < out.length; i++) assert.ok(out[i].y - out[i - 1].y >= 18);
+});
+test('deoverlapChips: برچسب نزدیک لبه‌ها کامل داخل پنل می‌ماند', () => {
+  assert.deepEqual(
+    D.deoverlapChips([{ y: 2, price: 1 }, { y: 4, price: 2 }, { y: 6, price: 3 }], 100).map(c => c.y),
+    [9, 27, 45]);
+  assert.deepEqual(
+    D.deoverlapChips([{ y: 94, price: 1 }, { y: 96, price: 2 }, { y: 98, price: 3 }], 100).map(c => c.y),
+    [55, 73, 91]);
 });

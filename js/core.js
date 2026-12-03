@@ -258,6 +258,20 @@ function applyResponsiveLayout() {
 
 // ═══════════ کمکی‌ها ═══════════
 function escHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+// رنگ متن برچسب محور: روی پس‌زمینه‌ی روشن (مثل زرد/کرمی) متن تیره، وگرنه سفید
+function axisLabelTextColor(color) {
+  const s = String(color || '').trim();
+  let r, g, b;
+  const hex = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  const rgb = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (hex) {
+    const h = hex[1].length === 3 ? hex[1].split('').map(c => c + c).join('') : hex[1];
+    r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+  } else if (rgb) {
+    r = +rgb[1]; g = +rgb[2]; b = +rgb[3];
+  } else return '#fff';
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 170 ? '#111827' : '#fff';
+}
 function newScriptId() { return 'cs' + Math.random().toString(36).slice(2, 9); }
 function sanitizeScripts(arr, imported) {
   if (!Array.isArray(arr)) return [];

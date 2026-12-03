@@ -15,14 +15,15 @@ const extraPanes = {}, extraData = {};
 // ─── Chart helpers (مشترک بین پنل‌های اصلی و پنل‌های اضافه) ─────────────────
 function baseChartOptions() {
   return {
-    layout: { background: { color: '#0b0e17' }, textColor: '#6b7280' },
+    layout: { background: { color: '#0b0e17' }, textColor: '#6b7280', fontSize: 11,
+      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" },
     grid: { vertLines: { color: '#1e2535' }, horzLines: { color: '#1e2535' } },
     crosshair: { mode: LightweightCharts.CrosshairMode.Magnet,
       vertLine: { color: '#758696', width: 1, style: 0, labelBackgroundColor: '#758696' },
       horzLine: { color: '#758696', width: 1, style: 0, labelBackgroundColor: '#758696' } },
     timeScale: { borderColor: '#1e2535', timeVisible: true, secondsVisible: false, rightOffset: 5, barSpacing: 9, visible: false },   // محور زمان فقط در نوار ثابت پایین صفحه
     localization: { timeFormatter: fmtCrossTime },
-    rightPriceScale: { borderColor: '#1e2535' },
+    rightPriceScale: { borderColor: '#1e2535', borderVisible: true, alignLabels: true, ticksVisible: false },
     handleScroll: true,
     handleScale: true,
   };
@@ -214,6 +215,9 @@ function initCharts() {
     upColor: '#26a69a', downColor: '#ef5350',
     borderUpColor: '#26a69a', borderDownColor: '#ef5350',
     wickUpColor: '#26a69a', wickDownColor: '#ef5350',
+    // برچسب قیمت آخر را لایه‌ی axisChips می‌کشد؛ برچسب داخلی کتابخانه تکراری و نیمه‌پنهان می‌شد
+    lastValueVisible: false, priceLineVisible: true, priceLineWidth: 1,
+    priceLineStyle: LightweightCharts.LineStyle.Dashed,
     priceFormat: { type: 'price', precision: 2, minMove: 0.01 }, // مقدار اولیه (BTC)؛ در هر رندر بر اساس قیمت پویا میشود
   });
 
@@ -549,7 +553,7 @@ EXTRA_DEFS.rsisma = {
     // خطوط سطح (پیش‌فرض ۷۰ و ۴۰) همراه عدد روی محور، با تغییر تنظیمات دوباره ساخته میشوند
     sr.lines.forEach(l => { try { sr.r.removePriceLine(l); } catch (e) {} });
     sr.lines = [[S.rsisma.hi, '#ef5350'], [S.rsisma.lo, '#26a69a']].map(([price, color]) =>
-      sr.r.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }));
+      sr.r.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
   },
   legend: (d, i) => `<span style="color:#ffc107">RSI ${fx(d.r[i])}</span> <span style="color:#3b82f6">SMA ${fx(d.m[i])}</span>`
 };
@@ -558,7 +562,7 @@ EXTRA_DEFS.cci = {
   build(ch) {
     const c = ch.addLineSeries(withLevels(lineOpt('#2962ff'), () => [100, -100]));
     [[100, '#6b7280', true], [-100, '#6b7280', true], [0, '#374151', false]].forEach(([price, color, lbl]) =>
-      c.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: lbl, title: '' }));
+      c.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: lbl, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { c };
   },
   compute: cd => ({ c: calcCCI(cd, S.cci.period) }),
@@ -570,7 +574,7 @@ EXTRA_DEFS.wpr = {
   build(ch) {
     const w = ch.addLineSeries(withLevels(lineOpt('#7e57c2'), () => [-20, -80]));
     [[-20, '#ef5350'], [-80, '#26a69a']].forEach(([price, color]) =>
-      w.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }));
+      w.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { w };
   },
   compute: cd => ({ w: calcWPR(cd, S.wpr.period) }),
@@ -593,7 +597,7 @@ EXTRA_DEFS.mfi = {
   build(ch) {
     const f = ch.addLineSeries(withLevels(lineOpt('#00bcd4'), () => [80, 20]));
     [[80, '#ef5350'], [20, '#26a69a']].forEach(([price, color]) =>
-      f.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }));
+      f.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { f };
   },
   compute: c => ({ f: calcMFI(c, S.mfi.period) }),

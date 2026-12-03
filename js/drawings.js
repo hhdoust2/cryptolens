@@ -280,9 +280,9 @@ function drawingsSVG(W) {
 // ═══════════ برچسب قیمت روی محور (مثل TradingView): هر خط و رسم روی چارت، قیمتش روی نوار کنار قیمت ارز ═══════════
 function axisChipList() {
   const chips = [];
-  const add = (price, color) => {
+  const add = (price, color, weight = 1) => {
     const y = candleSeries.priceToCoordinate(price);
-    if (y != null && isFinite(y)) chips.push({ y, price, color });
+    if (y != null && isFinite(y)) chips.push({ y, price, color, weight });
   };
   // رسم‌ها: نقطه‌ها و سطح‌های فیبو و ورود/هدف/حد ضرر پوزیشن
   curDrawings().forEach(d => {
@@ -302,25 +302,49 @@ function axisChipList() {
     if (v == null) { for (let i = o.vals.length - 1; i >= 0; i--) { if (o.vals[i] != null) { v = o.vals[i]; break; } } }
     if (v != null && isFinite(v)) add(v, o.color);
   });
-  // قیمت آخر ارز
+  // قیمت آخر ارز: لنگر دسته است تا برچسبش دقیقاً روی خط قیمت بماند
   if (globalCandles.length) {
     const c = globalCandles[globalCandles.length - 1];
-    add(c.close, c.close >= c.open ? '#26a69a' : '#ef5350');
+    add(c.close, c.close >= c.open ? '#26a69a' : '#ef5350', 100);
   }
   return chips;
 }
-function deoverlapChips(chips, height) {   // مرتب‌سازی بر اساس y و فاصله‌ی حداقل ۱۸ پیکسل تا روی هم نیفتند؛ هیچ برچسبی از پایین پنل بیرون نمی‌زند
-  const list = chips.filter(c => c.y >= -9 && c.y <= height + 9).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < list.length; i++) if (list[i].y < list[i - 1].y + 18) list[i].y = list[i - 1].y + 18;
-  if (list.length && list[list.length - 1].y > height - 9) {   // اگر پایین‌ترین برچسب از پنل بیرون زد، کل دسته را بالا می‌کشیم
-    const shift = list[list.length - 1].y - (height - 9);
-    list.forEach(c => { c.y -= shift; });
-    if (list[0].y < -9) {   // دسته از پنل بلندتر است: از بالا می‌چسبانیم و دوباره فاصله می‌دهیم
-      list[0].y = -9;
-      for (let i = 1; i < list.length; i++) if (list[i].y < list[i - 1].y + 18) list[i].y = list[i - 1].y + 18;
+function deoverlapChips(chips, height) {
+  // مثل TradingView: برچسب‌ها با فاصله‌ی ۱۸ پیکسل دور مقدار واقعی‌شان می‌نشینند؛
+  // دسته به پایین رانده نمی‌شود و برچسب قیمت آخر (وزن بالا) روی خط خودش می‌ماند.
+  const GAP = 18, HALF = 9, minY = HALF, maxY = height - HALF;
+  const list = chips
+    .filter(c => c.y >= -HALF && c.y <= height + HALF)
+    .sort((a, b) => a.y - b.y)
+    .map(c => ({ ...c, targetY: c.y, weight: c.weight > 0 ? c.weight : 1 }));
+  if (!list.length || maxY < minY) return [];
+
+  // کمینه‌کردن جابه‌جایی با قید فاصله: تبدیل z = y - i*GAP و رگرسیون ایزوتونیک وزن‌دار
+  const blocks = [];
+  list.forEach((c, i) => {
+    let block = { w: c.weight, wz: c.weight * (c.targetY - i * GAP), n: 1 };
+    while (blocks.length && blocks[blocks.length - 1].wz / blocks[blocks.length - 1].w > block.wz / block.w) {
+      const prev = blocks.pop();
+      block = { w: prev.w + block.w, wz: prev.wz + block.wz, n: prev.n + block.n };
     }
+    blocks.push(block);
+  });
+  let at = 0;
+  blocks.forEach(block => {
+    const z = block.wz / block.w;
+    for (let k = 0; k < block.n; k++, at++) list[at].y = z + at * GAP;
+  });
+
+  // کل دسته داخل پنل بماند؛ اگر از پنل بلندتر بود، لنگر را نگه می‌داریم و بیرونی‌ها حذف می‌شوند
+  let shift = 0;
+  if (list[0].y < minY) shift = minY - list[0].y;
+  if (list[list.length - 1].y + shift > maxY) shift = maxY - list[list.length - 1].y;
+  if (list[0].y + shift < minY) {
+    const anchor = list.reduce((best, c) => c.weight > best.weight ? c : best, list[0]);
+    shift = Math.min(maxY, Math.max(minY, anchor.targetY)) - anchor.y;
   }
-  return list.filter(c => c.y >= -9 && c.y <= height + 9);
+  list.forEach(c => { c.y += shift; });
+  return list.filter(c => c.y >= minY && c.y <= maxY);
 }
 function renderAxisChips() {
   const el = document.getElementById('axisChips');
@@ -331,7 +355,7 @@ function renderAxisChips() {
   w = Math.max(50, w);
   el.style.width = w + 'px'; el.style.height = H + 'px';
   el.innerHTML = chips.map(c =>
-    `<div class="axis-chip" style="top:${Math.round(c.y - 9)}px;background:${c.color}">${fmtPrice(c.price)}</div>`).join('');
+    `<div class="axis-chip" style="top:${Math.round(c.y - 9)}px;background:${c.color};color:${axisLabelTextColor(c.color)}">${fmtPrice(c.price)}</div>`).join('');
 }
 function drawLoop() {
   try {
