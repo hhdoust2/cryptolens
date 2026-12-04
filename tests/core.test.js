@@ -87,3 +87,14 @@ test('sanitizeSettings: رنگ جداگانه هر خط اندیکاتور با 
   assert.equal(o.overlays[2].color, '#abcdef');
   assert.deepEqual(Array.from(o.volume.lineColors), ['#00ff00', '#ef5350']);
 });
+
+test('sanitizeSettings: قفل چارت و قفل اندیکاتورها جدا و مهاجرت از lockAll قدیمی', () => {
+  const d = X.sanitizeSettings({});
+  assert.equal(d.lockChart, false); assert.equal(d.lockIndicators, false);
+  const old = X.sanitizeSettings({ lockAll: true });
+  assert.equal(old.lockChart, true); assert.equal(old.lockIndicators, true);
+  const separate = X.sanitizeSettings({ lockAll: true, lockChart: true, lockIndicators: false });
+  assert.equal(separate.lockChart, true); assert.equal(separate.lockIndicators, false);
+  const separate2 = X.sanitizeSettings({ lockChart: false, lockIndicators: true });
+  assert.equal(separate2.lockChart, false); assert.equal(separate2.lockIndicators, true);
+});

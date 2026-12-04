@@ -238,7 +238,7 @@ function initCharts() {
 
   allCharts = [priceChart, rsiChart, macdChart];
   allCharts.forEach(hookSync);
-  [rsiChart, macdChart].forEach(c => c.applyOptions(PANE_INTERACT));
+  [rsiChart, macdChart].forEach(c => c.applyOptions(S.lockIndicators ? PANE_LOCKED : PANE_INTERACT));
   hookCrosshair(priceChart, 'price'); hookCrosshair(rsiChart, 'rsi'); hookCrosshair(macdChart, 'macd');
 }
 
@@ -439,11 +439,11 @@ function renderAll(resetView, quiet) {   // quiet: بروزرسانی بی‌ص�
 function makePane(key) {
   const wrap = document.createElement('div');
   wrap.className = 'chart-wrap'; wrap.id = 'wrap-' + key;
-  wrap.innerHTML = `<div class="pane-legend"><span class="lg-symbol" id="lg-${key}-title"></span><span class="pane-btns"><button class="mv-up" onclick="movePane('${key}',-1)" title="بالاتر">▲</button><button class="mv-dn" onclick="movePane('${key}',1)" title="پایین‌تر">▼</button><button onclick="openInd()" title="تنظیمات">⚙</button><button onclick="closePane('${key}')" title="حذف از چارت">✕</button></span><span class="lg-item" id="lg-${key}-vals"></span></div><div id="chart-${key}"></div>`;
+  wrap.innerHTML = `<div class="pane-legend"><span class="lg-symbol" id="lg-${key}-title"></span><span class="pane-btns"><button class="mv-up" onclick="movePane('${key}',-1)" title="بالاتر">▲</button><button class="mv-dn" onclick="movePane('${key}',1)" title="پایین‌تر">▼</button><button onclick="openInd()" title="تنظیمات">⚙</button><button class="pane-close" onclick="closePane('${key}')" title="حذف از چارت">✕</button></span><span class="lg-item" id="lg-${key}-vals"></span></div><div id="chart-${key}"></div>`;
   document.getElementById('chartsCol').insertBefore(wrap, document.getElementById('chartsPad'));
   const el = document.getElementById('chart-' + key);
   el.style.height = '180px';
-  const chart = LightweightCharts.createChart(el, { ...baseChartOptions(), ...(S.lockAll ? PANE_LOCKED : PANE_INTERACT), height: 180 });
+  const chart = LightweightCharts.createChart(el, { ...baseChartOptions(), ...(S.lockIndicators ? PANE_LOCKED : PANE_INTERACT), height: 180 });
   allCharts.push(chart); hookSync(chart);
   hookCrosshair(chart, key);
   const r = priceChart && priceChart.timeScale().getVisibleLogicalRange();
@@ -463,11 +463,23 @@ function removePane(key) {
 let inflightKey = null, chartMax = false;
 // پنل‌های اندیکاتور: چرخ موس/کشیدن عمودی صفحه را اسکرول می‌کند و کشیدن محور قیمت (کشیده‌شدن نمودار) غیرفعال است
 const PANE_INTERACT = { handleScroll: { mouseWheel: false, vertTouchDrag: false }, handleScale: { mouseWheel: false, axisPressedMouseMove: { time: true, price: false } } };
-const PANE_LOCKED = { handleScroll: false, handleScale: false };   // «قفل همه»: هیچ حرکت/زومی در پنل‌ها
+const PANE_LOCKED = { handleScroll: false, handleScale: false };   // قفل اندیکاتورها: هیچ حرکت/زومی در پنل‌ها
+const CHART_INTERACT = { handleScroll: true, handleScale: true };
+const CHART_LOCKED = { handleScroll: false, handleScale: false };   // قفل چارت: حرکت/زوم نمودار قیمت و نوار زمان بسته است
+const AXIS_INTERACT = { handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+  handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: false } } };
 function applyLockState() {
-  const col = document.getElementById('chartsCol'); if (col) col.classList.toggle('locked', !!S.lockAll);
-  const opts = S.lockAll ? PANE_LOCKED : PANE_INTERACT;
+  const col = document.getElementById('chartsCol');
+  if (col) {
+    col.classList.toggle('lock-chart', !!S.lockChart);
+    col.classList.toggle('lock-indicators', !!S.lockIndicators);
+  }
+  if (priceChart) priceChart.applyOptions(S.lockChart ? CHART_LOCKED : CHART_INTERACT);
+  if (axisChart) axisChart.applyOptions(S.lockChart ? CHART_LOCKED : AXIS_INTERACT);
+  const opts = S.lockIndicators ? PANE_LOCKED : PANE_INTERACT;
   Object.entries(allPaneCharts()).forEach(([k, ch]) => { if (k !== 'price') { try { ch.applyOptions(opts); } catch (e) {} } });
+  document.querySelectorAll('.pane-btns .pane-close').forEach(b => { b.disabled = !!S.lockIndicators; });
+  applyPaneOrder();
 }
 // بعد از هر کشیدن، مقیاس قیمت پنل دوباره خودکار میشود تا نمودار «کشیده» نماند
 function keepPaneAutoscale(chart, el) {
@@ -502,6 +514,7 @@ function allPaneCharts() {
 }
 
 function closePane(key) {
+  if (S.lockIndicators) return;
   if (['rsi', 'macd', 'stoch', 'atr', 'obv', 'rsisma', 'roc', 'adx', 'cci', 'wpr', 'mom', 'mfi'].includes(key)) S[key].on = false;
   else { const sc = S.customIndicators.find(s => 'cs_' + s.id === key); if (sc) sc.on = false; }
   onIndChange();
@@ -711,10 +724,11 @@ function applyPaneOrder() {
   }
   want.forEach((w, i) => {
     const up = w.querySelector('.mv-up'), dn = w.querySelector('.mv-dn');
-    if (up) up.disabled = i === 0; if (dn) dn.disabled = i === want.length - 1;
+    if (up) up.disabled = !!S.lockIndicators || i === 0; if (dn) dn.disabled = !!S.lockIndicators || i === want.length - 1;
   });
 }
 function movePane(key, dir) {
+  if (S.lockIndicators) return;
   const vis = visiblePaneOrder(), i = vis.indexOf(key), j = i + dir;
   if (i < 0 || j < 0 || j >= vis.length) return;
   const full = fullPaneOrder(), a = full.indexOf(vis[i]), b = full.indexOf(vis[j]);

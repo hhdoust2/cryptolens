@@ -79,42 +79,51 @@ function plotBottom() {
   return Math.max(50, el.clientHeight - h);
 }
 
-function setTool(t) { drawTool = t; draft = null; if (t !== 'cursor') selectedId = null; drawVersion++; refreshToolbar(); }
+function setTool(t) { if (S.lockChart && t !== 'cursor') return; drawTool = t; draft = null; if (t !== 'cursor') selectedId = null; drawVersion++; refreshToolbar(); }
 function refreshToolbar() {
-  document.querySelectorAll('#toolbar [data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === drawTool));
+  document.querySelectorAll('#toolbar [data-tool]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tool === drawTool);
+    b.disabled = !!S.lockChart && b.dataset.tool !== 'cursor';
+  });
   const hint = document.getElementById('drawHint'), done = document.getElementById('drawDone');
   if (!hint) return;
   const sd = curDrawings().find(x => x.id === selectedId);
-  const lb = document.getElementById('lockBtn'), la = document.getElementById('lockAllBtn');
-  if (lb) { lb.disabled = !sd; lb.classList.toggle('locked', !!(sd && sd.locked)); lb.title = sd && sd.locked ? 'باز کردن قفل رسم انتخاب‌شده' : 'قفل رسم انتخاب‌شده'; }
-  if (la) la.classList.toggle('active', !!S.lockAll);
+  const lb = document.getElementById('lockBtn');
+  const lc = document.getElementById('lockChartBtn'), li = document.getElementById('lockIndicatorsBtn');
+  if (lb) { lb.disabled = !sd || !!S.lockChart; lb.classList.toggle('locked', !!(sd && sd.locked)); lb.title = sd && sd.locked ? 'باز کردن قفل رسم انتخاب‌شده' : 'قفل رسم انتخاب‌شده'; }
+  if (lc) { lc.classList.toggle('active', !!S.lockChart); lc.setAttribute('aria-pressed', String(!!S.lockChart)); }
+  if (li) { li.classList.toggle('active', !!S.lockIndicators); li.setAttribute('aria-pressed', String(!!S.lockIndicators)); }
+  const dc = document.getElementById('drawColor'); if (dc) dc.disabled = !!S.lockChart;
+  const mb = document.getElementById('magnetBtn'); if (mb) mb.disabled = !!S.lockChart;
+  document.querySelectorAll('#toolbar [data-chart-tool]').forEach(b => { b.disabled = !!S.lockChart; });
   if (drawTool === 'cursor') {
-    hint.textContent = sd ? ((sd.locked || S.lockAll) ? 'قفل است — برای جابجایی قفل را باز کنید' : 'بکشید تا جابجا شود؛ نقطه‌ها را هم می‌توان کشید')
-      : (S.lockAll ? 'همه‌ی رسم‌ها قفل‌اند' : '');
+    hint.textContent = sd ? ((sd.locked || S.lockChart) ? 'قفل است — برای جابجایی قفل را باز کنید' : 'بکشید تا جابجا شود؛ نقطه‌ها را هم می‌توان کشید')
+      : (S.lockChart ? 'چارت و ابزارها قفل‌اند' : '');
   } else { const d = DRAW_DEFS[drawTool]; hint.textContent = draft ? `${d.hint}: نقطه ${draft.pts.length + 1} از ${d.n}` : `${d.hint}: روی چارت کلیک کنید`; }
-  done.style.display = draft && draft.pts.length >= 2 && DRAW_DEFS[draft.type].n > 2 ? '' : 'none';
+  done.style.display = !S.lockChart && draft && draft.pts.length >= 2 && DRAW_DEFS[draft.type].n > 2 ? '' : 'none';
 }
 function updateMagnetBtn() { const b = document.getElementById('magnetBtn'); if (b) b.classList.toggle('active', !!S.magnet); }
-function toggleMagnet() { updSetting('magnet', !S.magnet); }
+function toggleMagnet() { if (!S.lockChart) updSetting('magnet', !S.magnet); }
 function onDrawColor(v) {
-  if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+  if (S.lockChart || !/^#[0-9a-fA-F]{6}$/.test(v)) return;
   S.drawColor = v; saveSettings();
   const d = curDrawings().find(x => x.id === selectedId);
   if (d) { d.color = v; saveDrawings(); }
   drawVersion++;
 }
 function deleteSelected() {
-  if (!selectedId) return;
+  if (S.lockChart || !selectedId) return;
   const l = curDrawings(), i = l.findIndex(d => d.id === selectedId);
   if (i >= 0) { l.splice(i, 1); saveDrawings(); }
   selectedId = null; drawVersion++; refreshToolbar();
 }
-function undoDrawing() { if (draft) { draft.pts.pop(); if (!draft.pts.length) draft = null; } else { curDrawings().pop(); saveDrawings(); selectedId = null; } drawVersion++; refreshToolbar(); }
+function undoDrawing() { if (S.lockChart) return; if (draft) { draft.pts.pop(); if (!draft.pts.length) draft = null; } else { curDrawings().pop(); saveDrawings(); selectedId = null; } drawVersion++; refreshToolbar(); }
 function clearDrawings() {
-  if (!curDrawings().length || !confirm('همه‌ی رسم‌های ' + drawSymbol + ' پاک شود؟')) return;
+  if (S.lockChart || !curDrawings().length || !confirm('همه‌ی رسم‌های ' + drawSymbol + ' پاک شود؟')) return;
   allDrawings[drawSymbol] = []; saveDrawings(); selectedId = null; drawVersion++; refreshToolbar();
 }
 function finishDraft() {
+  if (S.lockChart) { draft = null; refreshToolbar(); return; }
   if (!draft || draft.pts.length < DRAW_DEFS[draft.type].n) { draft = null; refreshToolbar(); return; }
   const d = { id: newDrawId(), type: draft.type, color: S.drawColor, pts: draft.pts };
   curDrawings().push(d); selectedId = d.id; draft = null; drawTool = 'cursor';
@@ -150,7 +159,7 @@ function hitTest(x, y) {
 function onChartClick(param) {
   if (!param || !param.point || !globalCandles.length) return;
   if (param.time) placeCrosshair(param.time);   // کراس‌هیر (+) با کلیک/لمس روی کندل می‌نشیند
-  if (drawTool === 'cursor') { selectedId = hitTest(param.point.x, param.point.y); drawVersion++; refreshToolbar(); return; }
+  if (S.lockChart || drawTool === 'cursor') { selectedId = hitTest(param.point.x, param.point.y); drawVersion++; refreshToolbar(); return; }
   const pt = snapPoint(param.point.x, param.point.y); if (!pt) return;
   if (!draft) draft = { type: drawTool, pts: [] };
   draft.pts.push(pt);
@@ -177,7 +186,7 @@ function fmtPrice(p) { return p.toLocaleString('en-US', { maximumFractionDigits:
 function svgLine(x1, y1, x2, y2, col, w, dash) { return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`; }
 function svgText(x, y, t, col, anchor) { return `<text x="${x}" y="${y}" fill="${col}" font-size="11" text-anchor="${anchor}" stroke="#0b0e17" stroke-width="3" paint-order="stroke">${t}</text>`; }
 function drawOne(d, P, W, sel) {
-  const c = d.color, sw = sel ? 2.6 : 1.6, locked = !!d.locked || S.lockAll;
+  const c = d.color, sw = sel ? 2.6 : 1.6, locked = !!d.locked || S.lockChart;
   // فقط رسمِ انتخاب‌شده و بدون قفل، رویداد می‌گیرد؛ بقیه کشیدنِ چارت را مختل نمی‌کنند
   const canHit = drawTool === 'cursor' && !d.temp && sel && !locked;
   const HS = 'fill="none" stroke="transparent" stroke-width="26" style="pointer-events:stroke;cursor:move;touch-action:none"';
@@ -419,10 +428,18 @@ function onDragMove(e) {
 
 // ═══════════ قفل رسم‌ها، پنل‌های ثابت مثل TradingView ═══════════
 function toggleLockSelected() {
+  if (S.lockChart) return;
   const sd = curDrawings().find(x => x.id === selectedId); if (!sd) return;
   sd.locked = !sd.locked; saveDrawings(); drawVersion++; refreshToolbar();
 }
-function toggleLockAll() {
-  S.lockAll = !S.lockAll; saveSettings(); drawVersion++; refreshToolbar(); applyLockState();
-  msg(S.lockAll ? '🔒 همه قفل شد: رسم‌ها و پنل‌های اندیکاتور (اندازه و حرکت)' : '🔓 قفل همه باز شد');
+function toggleLockChart() {
+  S.lockChart = !S.lockChart;
+  if (S.lockChart) { drawTool = 'cursor'; draft = null; }
+  saveSettings(); drawVersion++; refreshToolbar(); applyLockState();
+  msg(S.lockChart ? '🔒 چارت و ابزارهای رسم قفل شد' : '🔓 قفل چارت و ابزارها باز شد');
+}
+function toggleLockIndicators() {
+  S.lockIndicators = !S.lockIndicators;
+  saveSettings(); drawVersion++; refreshToolbar(); applyLockState();
+  msg(S.lockIndicators ? '🔒 پنل‌های اندیکاتور قفل شد' : '🔓 قفل اندیکاتورها باز شد');
 }

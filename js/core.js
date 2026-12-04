@@ -108,7 +108,7 @@ let ovSeq = 0;
 
 function defaultSettings() {
   return {
-    v: 2, symbol: 'BTCUSDT', iv: '4h', limit: 500, paneH: {}, lockAll: false, magnet: true, drawColor: '#f59e0b',
+    v: 2, symbol: 'BTCUSDT', iv: '4h', limit: 500, paneH: {}, lockChart: false, lockIndicators: false, magnet: true, drawColor: '#f59e0b',
     fibLevels: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618],
     overlays: [], volume: { on: false, lineColors: defaultLineColors('volume') },
     rsi:   { on: true, period: 14, ob: 70, os: 30, lineColors: defaultLineColors('rsi') },
@@ -148,7 +148,9 @@ function sanitizeSettings(raw, imported) {
     if (/^\w{1,40}$/.test(k) && k !== '__proto__') { const v = toInt(raw.paneH[k], 0, 0, 2000); if (v >= 80) o.paneH[k] = v; }
   });
   if (!o.paneH.price && raw.priceH >= 200) o.paneH.price = toInt(raw.priceH, 0, 0, 2000);
-  o.lockAll = toBool(raw.lockAll, false);
+  // مهاجرت از «قفل همه» قدیمی: اگر مقدار جدا ذخیره نشده، هر دو قفل همان وضعیت قبلی را می‌گیرند
+  o.lockChart = toBool(raw.lockChart, toBool(raw.lockAll, false));
+  o.lockIndicators = toBool(raw.lockIndicators, toBool(raw.lockAll, false));
   if (/^#[0-9a-fA-F]{6}$/.test(raw.drawColor)) o.drawColor = raw.drawColor;
   if (Array.isArray(raw.fibLevels)) {
     const f = raw.fibLevels.map(parseFloat).filter(x => isFinite(x) && x >= -10 && x <= 20).slice(0, 15);
@@ -260,7 +262,7 @@ function restoreFromText(text) {
     setSavedSymbols(clean); populateSymbolDropdown();
   }
   if (data.drawings) { allDrawings = sanitizeDrawings(data.drawings); saveDrawings(); }
-  applySettingsToUI(); saveSettings(); applyIndicatorVisibility(); drawVersion++;
+  applySettingsToUI(); saveSettings(); applyIndicatorVisibility(); if (typeof refreshToolbar === 'function') refreshToolbar(); drawVersion++;
   loadData();
   renderPanel();
   msg('✅ بازیابی انجام شد' + (nScripts ? ` — ${nScripts} اسکریپت غیرفعال وارد شد؛ کدها را مرور و سپس فعال کنید` : ''));
@@ -274,9 +276,9 @@ function restoreFromFile(inp) {
 }
 function resetSettings() {
   if (!confirm('تنظیمات اندیکاتورهای آماده به پیش‌فرض برگردد؟ (اسکریپت‌ها، رسم‌ها و ارزهای ذخیره‌شده حفظ می‌شوند)')) return;
-  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, fibLevels: S.fibLevels, paneH: S.paneH, lockAll: S.lockAll, customIndicators: S.customIndicators };
+  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, fibLevels: S.fibLevels, paneH: S.paneH, lockChart: S.lockChart, lockIndicators: S.lockIndicators, customIndicators: S.customIndicators };
   S = sanitizeSettings(Object.assign(defaultSettings(), keep));
-  saveSettings(); applyIndicatorVisibility();
+  saveSettings(); applyIndicatorVisibility(); if (typeof refreshToolbar === 'function') refreshToolbar();
   if (lastCandles.length) renderAll(false);
   renderPanel();
   msg('↺ بازنشانی شد');
