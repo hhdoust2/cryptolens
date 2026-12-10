@@ -44,10 +44,12 @@ test('sanitizeSettings: تنظیمات سایدبار', () => {
   assert.deepEqual(Array.from(X.sanitizeSettings({}).watchlist.hidden), []);
 });
 
-test('سایدبار نصف‌شده: هر ردیف دو ارز و عرض ۱۴۰ پیکسل', () => {
+test('سایدبار نصف‌شده: هر ردیف یک ارز و عرض ۱۴۰ پیکسل', () => {
   const fs = require('fs'), path = require('path');
   const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
   assert.match(css, /\.wl-aside \{[^}]*flex:0 0 140px/);
-  assert.match(css, /\.wl-list \{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
-  assert.match(css, /\.wl-row \{[^}]*flex-direction:column/);
+  assert.match(css, /\.wl-list \{[^}]*display:flex; flex-direction:column/);
+  assert.match(css, /\.wl-row \{[^}]*flex-direction:row/);
+  const wlList = css.match(/\.wl-list \{[^}]*\}/)[0];
+  assert.doesNotMatch(wlList, /grid-template-columns/);
 });

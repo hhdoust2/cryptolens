@@ -69,8 +69,8 @@ function renderWatchlist() {
   el.innerHTML = rows.map(r => {
     const up = (r.change24h || 0) >= 0;
     return `<div class="wl-row${r.symbol === lastSymbol ? ' cur' : ''}" onclick="selectWatchlistSymbol('${escHtml(r.symbol)}')">
-      <div class="wl-top"><span class="wl-sym">${escHtml(r.symbol)}${saved.has(r.symbol) ? ' ⭐' : ''}<small>حجم ${fxc(r.volume)}</small></span>
-      <button class="wl-del" onclick="event.stopPropagation();removeWlSymbol('${escHtml(r.symbol)}')" title="حذف از لیست" aria-label="حذف ${escHtml(r.symbol)}">✕</button></div>
+      <button class="wl-del" onclick="event.stopPropagation();removeWlSymbol('${escHtml(r.symbol)}')" title="حذف از لیست" aria-label="حذف ${escHtml(r.symbol)}">✕</button>
+      <span class="wl-sym">${escHtml(r.symbol)}${saved.has(r.symbol) ? ' ⭐' : ''}<small>حجم ${fxc(r.volume)}</small></span>
       <span class="wl-nums"><b dir="ltr">${wlFmtPrice(r.price)}</b><small class="${up ? 'up' : 'dn'}" dir="ltr">${up ? '▲' : '▼'}${Math.abs(r.change24h || 0).toFixed(2)}%</small></span>
     </div>`;
   }).join('');
