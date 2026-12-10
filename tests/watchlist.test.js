@@ -50,6 +50,7 @@ test('سایدبار نصف‌شده: هر ردیف یک ارز و عرض ۱۴۰
   assert.match(css, /\.wl-aside \{[^}]*flex:0 0 140px/);
   assert.match(css, /\.wl-list \{[^}]*display:flex; flex-direction:column/);
   assert.match(css, /\.wl-row \{[^}]*flex-direction:row/);
+  assert.match(css, /\.wl-row \{[^}]*gap:8px/);
   const wlList = css.match(/\.wl-list \{[^}]*\}/)[0];
   assert.doesNotMatch(wlList, /grid-template-columns/);
 });

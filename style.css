@@ -295,15 +295,15 @@ header.topbar {
 .wl-tools { display:flex; flex-wrap:wrap; gap:6px; padding:0 6px 8px; min-width:0; }
 .wl-tools input, .wl-tools select { flex:1 1 100%; min-width:0; max-width:none; padding:5px 8px; font-size:.72rem; }
 .wl-list { flex:1; overflow-y:auto; padding:0 6px 6px; display:flex; flex-direction:column; gap:4px; min-height:0; min-width:0; }
-.wl-row { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:4px; width:100%; min-width:0; text-align:start; padding:6px 8px; border-radius:8px; background:var(--bg); border:1px solid transparent; cursor:pointer; }
-.wl-del { flex:0 0 auto; padding:0 2px; font-size:.62rem; line-height:1.2; color:var(--muted); background:transparent; border:none; border-radius:6px; }
+.wl-row { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:8px; width:100%; min-width:0; text-align:start; padding:6px; border-radius:8px; background:var(--bg); border:1px solid transparent; cursor:pointer; }
+.wl-del { flex:0 0 auto; padding:0 1px; font-size:.6rem; line-height:1.2; color:var(--muted); background:transparent; border:none; border-radius:6px; }
 .wl-del:hover { color:var(--red); }
 .wl-row:hover { border-color:var(--border); }
 .wl-row.cur { border-color:var(--accent); }
-.wl-sym { font-weight:700; color:#fff; direction:ltr; display:flex; flex-direction:row; align-items:center; gap:3px; font-size:.58rem; letter-spacing:-.2px; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wl-sym { font-weight:700; color:#fff; direction:ltr; display:flex; flex-direction:row; align-items:center; gap:3px; font-size:.56rem; letter-spacing:-.2px; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .wl-sym small { display:none; }
 .wl-nums { display:flex; flex-direction:column; align-items:flex-end; gap:0; min-width:0; }
-.wl-nums b { color:var(--text); font-size:.72rem; white-space:nowrap; }
+.wl-nums b { color:var(--text); font-size:.68rem; white-space:nowrap; }
 .wl-nums small { font-size:.62rem; white-space:nowrap; }
 .wl-nums .up { color:var(--green); } .wl-nums .dn { color:var(--red); }
 .wl-status { padding:6px 8px 8px; font-size:.62rem; color:var(--muted); }
