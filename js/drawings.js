@@ -289,20 +289,21 @@ function drawingsSVG(W) {
 // ═══════════ برچسب قیمت روی محور (مثل TradingView): هر خط و رسم روی چارت، قیمتش روی نوار کنار قیمت ارز ═══════════
 function axisChipList() {
   const chips = [];
-  const add = (price, color, weight = 1) => {
+  const add = (price, color, weight = 1, kind = '') => {
     const y = candleSeries.priceToCoordinate(price);
-    if (y != null && isFinite(y)) chips.push({ y, price, color, weight });
+    if (y != null && isFinite(y)) chips.push({ y, price, color, weight, kind });
   };
   // رسم‌ها: نقطه‌ها و سطح‌های فیبو و ورود/هدف/حد ضرر پوزیشن
   curDrawings().forEach(d => {
-    if (d.type === 'hline') { if (d.pts[0]) add(d.pts[0].p, d.color); }
+    const sel = d.id === selectedId, w = sel ? 500 : 1, k = sel ? 'selected' : '';
+    if (d.type === 'hline') { if (d.pts[0]) add(d.pts[0].p, d.color, w, k); }
     else if (d.type === 'fib') {
-      S.fibLevels.forEach((l, i) => add(d.pts[1].p + (d.pts[0].p - d.pts[1].p) * l, FIB_COLORS[i % FIB_COLORS.length]));
+      S.fibLevels.forEach((l, i) => add(d.pts[1].p + (d.pts[0].p - d.pts[1].p) * l, FIB_COLORS[i % FIB_COLORS.length], w, k));
     } else if (d.type === 'long' || d.type === 'short') {
-      if (d.pts[0]) add(d.pts[0].p, '#2962ff');
-      if (d.pts[1]) add(d.pts[1].p, '#26a69a');
-      if (d.pts[2]) add(d.pts[2].p, '#ef5350');
-    } else d.pts.forEach(pt => add(pt.p, d.color));
+      if (d.pts[0]) add(d.pts[0].p, '#2962ff', w, k);
+      if (d.pts[1]) add(d.pts[1].p, '#26a69a', w, k);
+      if (d.pts[2]) add(d.pts[2].p, '#ef5350', w, k);
+    } else d.pts.forEach(pt => add(pt.p, d.color, w, k));
   });
   // خط‌های روی قیمت (SMA، EMA، باندهای بولینگر، VWAP، Alligator): مقدار کندل زیر کراس‌هیر، وگرنه آخرین مقدار
   const idx = (typeof crossIdx === 'number' && crossIdx >= 0) ? crossIdx : -1;
@@ -311,25 +312,21 @@ function axisChipList() {
     if (v == null) { for (let i = o.vals.length - 1; i >= 0; i--) { if (o.vals[i] != null) { v = o.vals[i]; break; } } }
     if (v != null && isFinite(v)) add(v, o.color);
   });
+  // قیمت کندل زیر کراس‌هیر: مثل TradingView بالاترین اولویت را دارد؛ برچسبش دقیقاً روی قیمت آن کندل می‌ماند
+  if (typeof crossIdx === 'number' && crossIdx >= 0 && globalCandles[crossIdx]) {
+    const c = globalCandles[crossIdx];
+    add(c.close, '#758696', 1000, 'cross');
+  }
   // قیمت آخر ارز: لنگر دسته است تا برچسبش دقیقاً روی خط قیمت بماند
   if (globalCandles.length) {
     const c = globalCandles[globalCandles.length - 1];
-    add(c.close, c.close >= c.open ? '#26a69a' : '#ef5350', 100);
+    add(c.close, c.close >= c.open ? '#26a69a' : '#ef5350', 100, 'last');
   }
   return chips;
 }
-function deoverlapChips(chips, height) {
-  // مثل TradingView: برچسب‌ها با فاصله‌ی ۱۸ پیکسل دور مقدار واقعی‌شان می‌نشینند؛
-  // دسته به پایین رانده نمی‌شود و برچسب قیمت آخر (وزن بالا) روی خط خودش می‌ماند.
-  const GAP = 18, HALF = 9, minY = HALF, maxY = height - HALF;
-  const list = chips
-    .filter(c => c.y >= -HALF && c.y <= height + HALF)
-    .sort((a, b) => a.y - b.y)
-    .map(c => ({ ...c, targetY: c.y, weight: c.weight > 0 ? c.weight : 1 }));
-  if (!list.length || maxY < minY) return [];
-
+function isotonicChips(list) {
   // کمینه‌کردن جابه‌جایی با قید فاصله: تبدیل z = y - i*GAP و رگرسیون ایزوتونیک وزن‌دار
-  const blocks = [];
+  const GAP = 18, blocks = [];
   list.forEach((c, i) => {
     let block = { w: c.weight, wz: c.weight * (c.targetY - i * GAP), n: 1 };
     while (blocks.length && blocks[blocks.length - 1].wz / blocks[blocks.length - 1].w > block.wz / block.w) {
@@ -343,7 +340,42 @@ function deoverlapChips(chips, height) {
     const z = block.wz / block.w;
     for (let k = 0; k < block.n; k++, at++) list[at].y = z + at * GAP;
   });
+  return list;
+}
+function fitChips(list, minY, maxY) {
+  if (!list.length || maxY < minY) return [];
+  let shift = 0;
+  if (list[0].y < minY) shift = minY - list[0].y;
+  if (list[list.length - 1].y + shift > maxY) shift = maxY - list[list.length - 1].y;
+  list.forEach(c => { c.y += shift; });
+  return list.filter(c => c.y >= minY && c.y <= maxY);
+}
+function deoverlapChips(chips, height) {
+  // مثل TradingView: برچسب‌ها با فاصله‌ی ۱۸ پیکسل دور مقدار واقعی‌شان می‌نشینند؛
+  // دسته به پایین رانده نمی‌شود و برچسب قیمت آخر (وزن بالا) روی خط خودش می‌ماند.
+  // برچسب اولویت‌دار (کراس‌هیر ۱۰۰۰ / رسم انتخاب‌شده ۵۰۰) دقیقاً روی قیمتش سنجاق می‌شود
+  // و بقیه‌ی برچسب‌ها در دو گروه بالا و پایین، دور آن می‌نشینند.
+  const GAP = 18, HALF = 9, minY = HALF, maxY = height - HALF;
+  const list = chips
+    .filter(c => c.y >= -HALF && c.y <= height + HALF)
+    .sort((a, b) => a.y - b.y)
+    .map(c => ({ ...c, targetY: c.y, weight: c.weight > 0 ? c.weight : 1 }));
+  if (!list.length || maxY < minY) return [];
 
+  const pinIdx = list.reduce((best, c, i) => {
+    if (c.weight < 500) return best;
+    if (best < 0) return i;
+    return c.weight > list[best].weight ? i : best;
+  }, -1);
+  if (pinIdx >= 0) {
+    const pin = list[pinIdx];
+    pin.y = Math.min(maxY, Math.max(minY, pin.targetY));
+    const above = fitChips(isotonicChips(list.slice(0, pinIdx)), minY, pin.y - GAP);
+    const below = fitChips(isotonicChips(list.slice(pinIdx + 1)), pin.y + GAP, maxY);
+    return [...above, pin, ...below].sort((a, b) => a.y - b.y);
+  }
+
+  isotonicChips(list);
   // کل دسته داخل پنل بماند؛ اگر از پنل بلندتر بود، لنگر را نگه می‌داریم و بیرونی‌ها حذف می‌شوند
   let shift = 0;
   if (list[0].y < minY) shift = minY - list[0].y;
@@ -364,7 +396,7 @@ function renderAxisChips() {
   w = Math.max(50, w);
   el.style.width = w + 'px'; el.style.height = H + 'px';
   el.innerHTML = chips.map(c =>
-    `<div class="axis-chip" style="top:${Math.round(c.y - 9)}px;background:${c.color};color:${axisLabelTextColor(c.color)}">${fmtPrice(c.price)}</div>`).join('');
+    `<div class="axis-chip${c.kind === 'cross' ? ' axis-chip--cross' : ''}${c.kind === 'selected' ? ' axis-chip--selected' : ''}" style="top:${Math.round(c.y - 9)}px;background:${c.color};color:${axisLabelTextColor(c.color)}">${fmtPrice(c.price)}</div>`).join('');
 }
 function drawLoop() {
   try {

@@ -10,6 +10,7 @@ applyIndicatorVisibility();
 initDrawings();
 initGrips();
 initWatchlist();
+initAlerts();
 updateMaxBtn();
 loadData();
 startAutoRefresh();   // بارگذاری خودکار هنگام باز شدن صفحه

@@ -374,6 +374,7 @@ async function loadData() {
     if (!json.success) throw new Error(json.error || 'خطا در دریافت داده');
     lastCandles = json.data; lastSymbol = symbol; lastUpdate = Date.now();
     renderAll(true);
+    if (typeof checkWebAlerts === 'function') checkWebAlerts();
     renderPanel();
   } catch (e) {
     if (inflightKey === key) document.getElementById('status').textContent = '❌ ' + e.message;
@@ -678,6 +679,7 @@ async function refreshLatest() {
     const r = priceChart.timeScale().getVisibleLogicalRange(), appended = m.candles.length + m.removed - oldLen;
     lastCandles = m.candles;
     renderAll(false, true);
+    if (typeof checkWebAlerts === 'function') checkWebAlerts();
     if (r) {   // اگر کاربر روی آخرین کندل بود، با کندل جدید جلو میرود؛ وگرنه نمای او حفظ میشود
       const shift = r.to >= oldLen - 1 ? appended - m.removed : -m.removed;
       if (shift) priceChart.timeScale().setVisibleLogicalRange({ from: r.from + shift, to: r.to + shift });

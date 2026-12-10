@@ -233,7 +233,8 @@ function msg(t) {
 function buildBackup() {
   saveSettings();
   return { app: 'ta-dashboard', version: 2, exportedAt: new Date().toISOString(),
-           settings: S, savedSymbols: getSavedSymbols(), drawings: pruneDrawings() };
+           settings: S, savedSymbols: getSavedSymbols(), drawings: pruneDrawings(),
+           alerts: typeof allAlerts === 'function' ? allAlerts() : [] };
 }
 function downloadBackup() {
   const blob = new Blob([JSON.stringify(buildBackup(), null, 2)], { type: 'application/json' });
@@ -262,6 +263,7 @@ function restoreFromText(text) {
     setSavedSymbols(clean); populateSymbolDropdown();
   }
   if (data.drawings) { allDrawings = sanitizeDrawings(data.drawings); saveDrawings(); }
+  if (data.alerts && typeof importAlertsData === 'function') importAlertsData(data.alerts);
   applySettingsToUI(); saveSettings(); applyIndicatorVisibility(); if (typeof refreshToolbar === 'function') refreshToolbar(); drawVersion++;
   loadData();
   renderPanel();

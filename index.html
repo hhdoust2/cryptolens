@@ -24,6 +24,7 @@
       <optgroup label="ذخیره‌شده‌های من" id="savedCoinsGroup"></optgroup>
     </select>
     <button id="indBtn" class="btn-pill" onclick="openInd()" title="اندیکاتورها و تنظیمات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8"/><path d="M3 21h18"/></svg><span>اندیکاتورها</span></button>
+    <button id="alertBtn" class="btn-pill" onclick="openAlerts()" title="هشدارها و نوتیفیکیشن" aria-label="هشدارها">🔔<span>هشدارها</span><span id="alertBadge" class="alert-badge" style="display:none"></span></button>
   </div>
   <div class="tb-row">
     <div class="iv-group" role="tablist" aria-label="تایم‌فریم">
@@ -116,6 +117,8 @@
 </div>
 
 <div class="ind-overlay" id="indOverlay" onclick="if(event.target===this)closeInd()"><div class="ind-modal" id="indModal"></div></div>
+<div class="ind-overlay" id="alertOverlay" onclick="if(event.target===this)closeAlerts()"><div class="ind-modal" id="alertModal"></div></div>
+<div id="alertToast" class="alert-toast" role="status"></div>
 <div class="ind-overlay" id="edOverlay" style="z-index:1100"><div class="ind-modal" style="max-width:780px">
   <div class="ind-head"><h3>✎ ویرایشگر اسکریپت</h3><button onclick="closeEditor()">✕</button></div>
   <div class="ind-row"><input id="edName" type="text" placeholder="نام" style="flex:1">
@@ -155,6 +158,7 @@ stopLoss(percent) takeProfit(percent)
 <script src="js/scripts.js"></script>
 <script src="js/panel.js"></script>
 <script src="js/watchlist.js"></script>
+<script src="js/alerts.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

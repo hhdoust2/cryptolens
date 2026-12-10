@@ -107,3 +107,22 @@ test('deoverlapChips: برچسب نزدیک لبه‌ها کامل داخل پن
     D.deoverlapChips([{ y: 94, price: 1 }, { y: 96, price: 2 }, { y: 98, price: 3 }], 100).map(c => c.y),
     [55, 73, 91]);
 });
+
+test('deoverlapChips: برچسب کراس‌هیر دقیقاً روی قیمت خودش می‌ماند و بقیه دور آن می‌نشینند', () => {
+  const out = D.deoverlapChips([
+    { y: 100, price: 1, weight: 1 }, { y: 102, price: 2, weight: 1 }, { y: 104, price: 3, weight: 1000, kind: 'cross' },
+    { y: 106, price: 4, weight: 1 }, { y: 108, price: 5, weight: 1 },
+  ], 300);
+  const cross = out.find(c => c.kind === 'cross');
+  assert.equal(cross.y, 104);
+  assert.equal(new Set(out.map(c => c.y)).size, out.length);
+  const ys = out.map(c => c.y).sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 18);
+});
+
+test('deoverlapChips: رسم انتخاب‌شده روی خط خودش می‌ماند', () => {
+  const out = D.deoverlapChips([
+    { y: 100, price: 1, weight: 1 }, { y: 103, price: 2, weight: 500, kind: 'selected' }, { y: 106, price: 3, weight: 1 },
+  ], 300);
+  assert.equal(out.find(c => c.kind === 'selected').y, 103);
+});
