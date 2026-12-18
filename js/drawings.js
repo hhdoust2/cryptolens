@@ -339,22 +339,29 @@ function axisChipList() {
       ? lastCandles[lastCandles.length - 1] : null;
     const lp = real ? real.close : disp.close;
     const lc = (real ? real.close >= real.open : disp.close >= disp.open) ? '#26a69a' : '#ef5350';
-    add(lp, lc, 100, 'last');
-    // شمارش معکوس بسته‌شدن کندل جاری، چسبیده زیر برچسب قیمت (مثل TradingView)
-    if (S.showCountdown) {
-      const y = candleSeries.priceToCoordinate(lp);
-      const rem = candleCountdown(disp.time, IV_SEC[currentIv] || 1, Date.now() / 1000);
-      if (y != null && isFinite(y) && rem != null)
-        chips.push({ y: y + 18, price: lp, color: lc, weight: 99, kind: 'countdown', text: fmtCountdown(rem) });
+    const y = candleSeries.priceToCoordinate(lp);
+    if (y != null && isFinite(y)) {
+      // مثل TradingView: قیمت و شمارش معکوس یک بلوک واحد دوخطی‌اند؛ شمارش معکوس
+      // برچسب جدا نیست تا هیچ برچسب دیگری بین قیمت و شمارش معکوس ننشیند و از آن جدا نشود.
+      // ردیف قیمت روی خط قیمت می‌ماند و شمارش معکوس همیشه چسبیده زیر همان ردیف است.
+      const rem = S.showCountdown ? candleCountdown(disp.time, IV_SEC[currentIv] || 1, Date.now() / 1000) : null;
+      const countdown = rem != null ? fmtCountdown(rem) : '';
+      chips.push({ y, price: lp, color: lc, weight: 100, kind: 'last', text: '', countdown, h: countdown ? 36 : 18, anchor: 9 });
     }
   }
   return chips;
 }
 function isotonicChips(list) {
-  // کمینه‌کردن جابه‌جایی با قید فاصله: تبدیل z = y - i*GAP و رگرسیون ایزوتونیک وزن‌دار
-  const GAP = 18, blocks = [];
-  list.forEach((c, i) => {
-    let block = { w: c.weight, wz: c.weight * (c.targetY - i * GAP), n: 1 };
+  // کمینه‌کردن جابه‌جایی با قید «بدون هم‌پوشانی و با همان ترتیب قیمت»:
+  // هر برچسب ارتفاع خودش را دارد (بلوک قیمت+شمارش معکوس ۳۶، بقیه ۱۸) و لنگرش مرکز ردیف قیمت است.
+  // تبدیل z = top - (مجموع ارتفاع برچسب‌های قبلی) و رگرسیون ایزوتونیک وزن‌دار روی z:
+  // ترتیب برچسب‌ها هرگز عوض نمی‌شود، پس نمایش همیشه به ترتیب قیمت است (بالا = قیمت بالاتر).
+  const blocks = [];
+  let prefix = 0;
+  list.forEach(c => {
+    c._prefix = prefix;
+    let block = { w: c.weight, wz: c.weight * (c.targetTop - prefix), n: 1 };
+    prefix += c.h;
     while (blocks.length && blocks[blocks.length - 1].wz / blocks[blocks.length - 1].w > block.wz / block.w) {
       const prev = blocks.pop();
       block = { w: prev.w + block.w, wz: prev.wz + block.wz, n: prev.n + block.n };
@@ -364,54 +371,73 @@ function isotonicChips(list) {
   let at = 0;
   blocks.forEach(block => {
     const z = block.wz / block.w;
-    for (let k = 0; k < block.n; k++, at++) list[at].y = z + at * GAP;
+    for (let k = 0; k < block.n; k++, at++) {
+      list[at].top = z + list[at]._prefix;
+      list[at].y = list[at].top + list[at].anchor;
+    }
   });
   return list;
 }
-function fitChips(list, minY, maxY) {
-  if (!list.length || maxY < minY) return [];
+function fitChips(list, minTop, maxBottom, alignBottom) {
+  // گروه مرتب‌شده را داخل [minTop, maxBottom] می‌نشاند؛ اگر گروه بلندتر از فضا بود،
+  // به سمت سنجاق چسبیده می‌ماند و برچسب‌های دورتر از سنجاق حذف می‌شوند.
+  if (!list.length || maxBottom < minTop) return [];
+  isotonicChips(list);
+  const top0 = list[0].top, bottom0 = list[list.length - 1].top + list[list.length - 1].h;
   let shift = 0;
-  if (list[0].y < minY) shift = minY - list[0].y;
-  if (list[list.length - 1].y + shift > maxY) shift = maxY - list[list.length - 1].y;
-  list.forEach(c => { c.y += shift; });
-  return list.filter(c => c.y >= minY && c.y <= maxY);
+  if (alignBottom) {
+    if (bottom0 > maxBottom) shift = maxBottom - bottom0;
+    if (top0 + shift < minTop && bottom0 + shift <= maxBottom) shift = minTop - top0;
+  } else {
+    if (top0 < minTop) shift = minTop - top0;
+    if (bottom0 + shift > maxBottom && top0 + shift >= minTop) shift = maxBottom - bottom0;
+  }
+  list.forEach(c => { c.top += shift; c.y = c.top + c.anchor; });
+  return list.filter(c => c.top >= minTop && c.top + c.h <= maxBottom);
 }
 function deoverlapChips(chips, height) {
-  // مثل TradingView: برچسب‌ها با فاصله‌ی ۱۸ پیکسل دور مقدار واقعی‌شان می‌نشینند؛
-  // دسته به پایین رانده نمی‌شود و برچسب قیمت آخر (وزن بالا) روی خط خودش می‌ماند.
-  // برچسب اولویت‌دار (کراس‌هیر ۱۰۰۰ / رسم انتخاب‌شده ۵۰۰) دقیقاً روی قیمتش سنجاق می‌شود
-  // و بقیه‌ی برچسب‌ها در دو گروه بالا و پایین، دور آن می‌نشینند.
-  const GAP = 18, HALF = 9, minY = HALF, maxY = height - HALF;
+  // مثل TradingView: همه‌ی برچسب‌ها به ترتیب قیمت روی محور می‌نشینند (بالاترین قیمت بالا)،
+  // بدون هم‌پوشانی و با کمترین جابه‌جایی از مقدار واقعی‌شان.
+  // برچسب سنجاق‌شده دقیقاً روی قیمتش می‌ماند: کراس‌هیر (۱۰۰۰)، رسم انتخاب‌شده (۵۰۰) و
+  // در نبود آن‌ها بلوک قیمت آخر (۱۰۰)؛ بقیه در دو گروه بالا و پایین دور آن می‌نشینند.
+  // بلوک قیمت آخر با شمارش معکوس یک واحد ۳۶ پیکسلی است: برچسب قیمت پایین‌تر از قیمت آخر
+  // زیر کل بلوک می‌نشیند، نه بین ردیف قیمت و شمارش معکوس.
+  const HALF = 9;
   const list = chips
     .filter(c => c.y >= -HALF && c.y <= height + HALF)
-    .sort((a, b) => a.y - b.y)
-    .map(c => ({ ...c, targetY: c.y, weight: c.weight > 0 ? c.weight : 1 }));
-  if (!list.length || maxY < minY) return [];
+    .map(c => {
+      const h = c.h > 0 ? c.h : 18, anchor = c.anchor != null ? c.anchor : 9;
+      return { ...c, h, anchor, targetTop: c.y - anchor, weight: c.weight > 0 ? c.weight : 1 };
+    })
+    .sort((a, b) => (a.targetTop - b.targetTop) || ((b.price || 0) - (a.price || 0)) || (b.weight - a.weight));
+  if (!list.length || height < 18) return [];
 
   const pinIdx = list.reduce((best, c, i) => {
-    if (c.weight < 500) return best;
+    if (c.weight < 100) return best;
     if (best < 0) return i;
     return c.weight > list[best].weight ? i : best;
   }, -1);
   if (pinIdx >= 0) {
     const pin = list[pinIdx];
-    pin.y = Math.min(maxY, Math.max(minY, pin.targetY));
-    const above = fitChips(isotonicChips(list.slice(0, pinIdx)), minY, pin.y - GAP);
-    const below = fitChips(isotonicChips(list.slice(pinIdx + 1)), pin.y + GAP, maxY);
-    return [...above, pin, ...below].sort((a, b) => a.y - b.y);
+    pin.top = Math.min(height - pin.h, Math.max(0, pin.targetTop));
+    pin.y = pin.top + pin.anchor;
+    const above = fitChips(list.slice(0, pinIdx), 0, pin.top, true);
+    const below = fitChips(list.slice(pinIdx + 1), pin.top + pin.h, height, false);
+    return [...above, pin, ...below].sort((a, b) => a.top - b.top);
   }
 
   isotonicChips(list);
   // کل دسته داخل پنل بماند؛ اگر از پنل بلندتر بود، لنگر را نگه می‌داریم و بیرونی‌ها حذف می‌شوند
   let shift = 0;
-  if (list[0].y < minY) shift = minY - list[0].y;
-  if (list[list.length - 1].y + shift > maxY) shift = maxY - list[list.length - 1].y;
-  if (list[0].y + shift < minY) {
+  const top0 = list[0].top, bottom0 = list[list.length - 1].top + list[list.length - 1].h;
+  if (top0 < 0) shift = -top0;
+  if (bottom0 + shift > height) shift = height - bottom0;
+  if (top0 + shift < 0) {
     const anchor = list.reduce((best, c) => c.weight > best.weight ? c : best, list[0]);
-    shift = Math.min(maxY, Math.max(minY, anchor.targetY)) - anchor.y;
+    shift = Math.min(height - anchor.h, Math.max(0, anchor.targetTop)) - anchor.top;
   }
-  list.forEach(c => { c.y += shift; });
-  return list.filter(c => c.y >= minY && c.y <= maxY);
+  list.forEach(c => { c.top += shift; c.y = c.top + c.anchor; });
+  return list.filter(c => c.top >= 0 && c.top + c.h <= height);
 }
 function renderAxisChips() {
   const el = document.getElementById('axisChips');
@@ -421,8 +447,15 @@ function renderAxisChips() {
   let w = 56; try { w = priceChart.priceScale('right').width(); } catch (e) {}
   w = Math.max(50, w);
   el.style.width = w + 'px'; el.style.height = H + 'px';
-  el.innerHTML = chips.map(c =>
-    `<div class="axis-chip${c.kind === 'cross' ? ' axis-chip--cross' : ''}${c.kind === 'selected' ? ' axis-chip--selected' : ''}${c.kind === 'countdown' ? ' axis-chip--countdown' : ''}${c.kind === 'high' || c.kind === 'low' ? ' axis-chip--hl' : ''}${c.kind === 'last' ? ' axis-chip--last' : ''}" style="top:${Math.round(c.y - 9)}px;background:${c.color};color:${axisLabelTextColor(c.color)}">${c.text || fmtPrice(c.price)}</div>`).join('');
+  el.innerHTML = chips.map(c => {
+    const top = Math.round(c.top != null ? c.top : c.y - 9);
+    const cls = `axis-chip${c.kind === 'cross' ? ' axis-chip--cross' : ''}${c.kind === 'selected' ? ' axis-chip--selected' : ''}${c.kind === 'high' || c.kind === 'low' ? ' axis-chip--hl' : ''}${c.kind === 'last' ? ' axis-chip--last' : ''}`;
+    const style = `top:${top}px;background:${c.color};color:${axisLabelTextColor(c.color)}`;
+    // بلوک قیمت آخر مثل TradingView: ردیف قیمت بالا و شمارش معکوس چسبیده زیر همان ردیف، در یک بلوک
+    if (c.kind === 'last' && c.countdown)
+      return `<div class="${cls} axis-chip--lastblock" style="${style};height:36px"><span class="axis-chip-price">${fmtPrice(c.price)}</span><span class="axis-chip-countdown">${c.countdown}</span></div>`;
+    return `<div class="${cls}" style="${style}">${c.text || fmtPrice(c.price)}</div>`;
+  }).join('');
 }
 function drawLoop() {
   try {
@@ -466,7 +499,7 @@ function initDrawings() {
   // شمارش معکوس هر ثانیه فقط متن خودش را عوض می‌کند (بدون بازسازی کل برچسب‌ها)
   setInterval(() => {
     if (!S.showCountdown || !globalCandles.length) return;
-    const el = document.querySelector('.axis-chip--countdown'); if (!el) return;
+    const el = document.querySelector('.axis-chip-countdown'); if (!el) return;
     const last = globalCandles[globalCandles.length - 1];
     el.textContent = fmtCountdown(candleCountdown(last.time, IV_SEC[currentIv] || 1, Date.now() / 1000));
   }, 1000);

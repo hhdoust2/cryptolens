@@ -31,7 +31,7 @@ test('deoverlapChips: برچسب قیمت آخر روی خط خودش می‌م�
     { y: 102, price: 2, color: '#26a69a', weight: 100 },
     { y: 104, price: 3, color: '#fff' },
   ], 500);
-  assert.deepEqual(out.map(c => c.y), [84, 102, 120]);
+  assert.deepEqual([...out.map(c => c.y)], [84, 102, 120]);
 });
 test('axisLabelTextColor: روی رنگ روشن متن تیره و روی رنگ تیره متن سفید', () => {
   assert.equal(D.axisLabelTextColor('#fff9c4'), '#111827');
@@ -125,4 +125,44 @@ test('deoverlapChips: رسم انتخاب‌شده روی خط خودش می‌�
     { y: 100, price: 1, weight: 1 }, { y: 103, price: 2, weight: 500, kind: 'selected' }, { y: 106, price: 3, weight: 1 },
   ], 300);
   assert.equal(out.find(c => c.kind === 'selected').y, 103);
+});
+
+test('deoverlapChips: بلوک قیمت+شمارش معکوس یک واحد است و برچسب پایین‌تر زیر کل بلوک می‌نشیند', () => {
+  // قیمت آخر ۱۰۰ (بلوک ۳۶ پیکسلی: ردیف قیمت + شمارش معکوس)؛ EMA با قیمت ۹۹ فقط ۸ پیکسل پایین‌تر است
+  const out = D.deoverlapChips([
+    { y: 94, price: 101, weight: 1 },
+    { y: 102, price: 100, weight: 100, kind: 'last', h: 36, anchor: 9, countdown: '01:00:00' },
+    { y: 110, price: 99, weight: 1 },
+  ], 500);
+  const last = out.find(c => c.kind === 'last');
+  assert.equal(last.y, 102);                    // ردیف قیمت دقیقاً روی خط قیمت
+  assert.equal(last.top + last.h, 129);         // شمارش معکوس چسبیده زیر ردیف قیمت، داخل همان بلوک
+  assert.deepEqual([...out.map(c => c.price)], [101, 100, 99]);   // ترتیب قیمت از بالا به پایین
+  assert.equal(out.find(c => c.price === 99).top, 129);      // زیر کل بلوک، نه بین قیمت و شمارش معکوس
+  assert.equal(out.find(c => c.price === 101).top + 18, 93); // بالای بلوک چسبیده
+});
+
+test('deoverlapChips: بلوک قیمت آخر نزدیک پایین پنل کامل داخل پنل می‌ماند و شمارش معکوس جدا نمی‌شود', () => {
+  const out = D.deoverlapChips([
+    { y: 490, price: 100, weight: 100, kind: 'last', h: 36, anchor: 9, countdown: '00:10:00' },
+    { y: 496, price: 99, weight: 1 },
+  ], 500);
+  const last = out.find(c => c.kind === 'last');
+  assert.equal(last.top, 464);
+  assert.equal(last.top + last.h, 500);
+  assert.ok(out.every(c => c.top >= 0 && c.top + c.h <= 500));
+  for (let i = 1; i < out.length; i++) assert.ok(out[i].top >= out[i - 1].top + out[i - 1].h);
+});
+
+test('deoverlapChips: همه‌ی برچسب‌ها به ترتیب قیمت می‌نشینند و هیچ‌کدام از قیمت آخر رد نمی‌شوند', () => {
+  const out = D.deoverlapChips([
+    { y: 202, price: 95, weight: 1 },
+    { y: 196, price: 105, weight: 90, kind: 'high' },
+    { y: 198, price: 100, weight: 100, kind: 'last', h: 36, anchor: 9, countdown: '02:00:00' },
+    { y: 200, price: 98, weight: 1 },
+    { y: 204, price: 90, weight: 90, kind: 'low' },
+  ], 500);
+  assert.deepEqual([...out.map(c => c.price)], [105, 100, 98, 95, 90]);
+  assert.equal(out.find(c => c.kind === 'last').y, 198);
+  for (let i = 1; i < out.length; i++) assert.ok(out[i].top >= out[i - 1].top + out[i - 1].h);
 });
