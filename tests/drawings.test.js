@@ -108,16 +108,50 @@ test('deoverlapChips: برچسب نزدیک لبه‌ها کامل داخل پن
     [55, 73, 91]);
 });
 
-test('deoverlapChips: برچسب کراس‌هیر دقیقاً روی قیمت خودش می‌ماند و بقیه دور آن می‌نشینند', () => {
+test('deoverlapChips: برچسب کراس‌هیر پوشاننده است؛ روی قیمت خودش می‌نشیند و بقیه را جابه‌جا نمی‌کند', () => {
   const out = D.deoverlapChips([
     { y: 100, price: 1, weight: 1 }, { y: 102, price: 2, weight: 1 }, { y: 104, price: 3, weight: 1000, kind: 'cross' },
     { y: 106, price: 4, weight: 1 }, { y: 108, price: 5, weight: 1 },
   ], 300);
   const cross = out.find(c => c.kind === 'cross');
   assert.equal(cross.y, 104);
-  assert.equal(new Set(out.map(c => c.y)).size, out.length);
-  const ys = out.map(c => c.y).sort((a, b) => a - b);
-  for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 18);
+  const rest = out.filter(c => c.kind !== 'cross').map(c => c.y).sort((a, b) => a - b);
+  for (let i = 1; i < rest.length; i++) assert.ok(rest[i] - rest[i - 1] >= 18);
+});
+
+test('deoverlapChips: کراس‌هیر بلوک قیمت آخر را از خط قیمت جابه‌جا نمی‌کند', () => {
+  const out = D.deoverlapChips([
+    { y: 200, price: 100, weight: 100, kind: 'last', h: 36, anchor: 9, countdown: '01:00:00' },
+    { y: 204, price: 99, weight: 1000, kind: 'cross' },
+    { y: 196, price: 101, weight: 1 },
+  ], 500);
+  const last = out.find(c => c.kind === 'last');
+  assert.equal(last.y, 200);
+  assert.equal(last.top + last.h, 227);
+  assert.equal(out.find(c => c.kind === 'cross').y, 204);
+  assert.equal(out.find(c => c.price === 101).top + 18, 191);
+});
+
+test('deoverlapChips: برچسب‌های دور از قیمت آخر دست نمی‌خورند؛ فقط دسته‌ی نزدیک جابه‌جا می‌شود', () => {
+  const out = D.deoverlapChips([
+    { y: 50, price: 120, weight: 90, kind: 'high' },
+    { y: 196, price: 101, weight: 1 },
+    { y: 200, price: 100, weight: 100, kind: 'last', h: 36, anchor: 9, countdown: '01:00:00' },
+    { y: 400, price: 80, weight: 90, kind: 'low' },
+  ], 500);
+  assert.equal(out.find(c => c.kind === 'high').y, 50);
+  assert.equal(out.find(c => c.kind === 'low').y, 400);
+  assert.equal(out.find(c => c.kind === 'last').y, 200);
+  assert.equal(out.find(c => c.price === 101).top + 18, 191);
+});
+
+test('deoverlapChips: در برخورد رسم انتخاب‌شده با قیمت آخر، قیمت آخر می‌ماند و رسم کنارش می‌نشیند', () => {
+  const out = D.deoverlapChips([
+    { y: 198, price: 101, weight: 500, kind: 'selected' },
+    { y: 200, price: 100, weight: 100, kind: 'last', h: 36, anchor: 9, countdown: '01:00:00' },
+  ], 500);
+  assert.equal(out.find(c => c.kind === 'last').y, 200);
+  assert.equal(out.find(c => c.kind === 'selected').top + 18, 191);
 });
 
 test('deoverlapChips: رسم انتخاب‌شده روی خط خودش می‌ماند', () => {

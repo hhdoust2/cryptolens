@@ -674,13 +674,14 @@ function scheduleAlign() {   // پهنای محور قیمت همه‌ی چار�
     alignTimer = setTimeout(() => {
       let mx = 0;
       charts.forEach(ch => { try { mx = Math.max(mx, ch.priceScale('right').width()); } catch (e) {} });
-      // برچسب High/Low از عدد قیمت پهن‌تر است؛ محور آن‌قدر باز می‌شود که متن کامل دیده شود
+      // روی محور فقط قیمت High/Low می‌نشیند (تگ «High»/«Low» سمت چپ محور است)؛
+      // محور آن‌قدر باز می‌شود که قیمت کامل دیده شود
       if (S.showHighLow && globalCandles.length && typeof fmtPrice === 'function') {
         let range = null;
         try { range = priceChart.timeScale().getVisibleLogicalRange(); } catch (e) {}
         const hl = visibleHighLow(globalCandles, range ? range.from : 0, range ? range.to : globalCandles.length - 1);
-        if (hl) mx = Math.max(mx, Math.ceil(('High ' + fmtPrice(hl.high.price)).length * 6.1) + 8,
-          Math.ceil(('Low ' + fmtPrice(hl.low.price)).length * 6.1) + 8);
+        if (hl) mx = Math.max(mx, Math.ceil(fmtPrice(hl.high.price).length * 6.1) + 8,
+          Math.ceil(fmtPrice(hl.low.price).length * 6.1) + 8);
       }
       if (mx) {
         const all = axisChart ? charts.concat(axisChart) : charts;

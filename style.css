@@ -212,18 +212,19 @@ header.topbar {
 .splitter { height:14px; display:flex; align-items:center; justify-content:center; font-size:9px; color:var(--muted); background:var(--surface); border-top:1px solid var(--border); border-bottom:1px solid var(--border); cursor:ns-resize; touch-action:none; user-select:none; }
 .splitter:hover { background:var(--border); }
 .draw-svg { position:absolute; left:0; top:0; pointer-events:none; z-index:5; direction:ltr; overflow:hidden; }
-#axisChips { position:absolute; top:0; right:0; z-index:6; pointer-events:none; direction:ltr; overflow:hidden; }
-.axis-chip { position:absolute; left:0; right:0; width:100%; height:18px; line-height:18px; font-size:11px; font-variant-numeric:tabular-nums; letter-spacing:-.2px; color:#fff; padding:0 3px; text-align:center; white-space:nowrap; overflow:hidden; box-shadow:inset 1px 0 rgba(255,255,255,.08), inset 0 -1px rgba(11,14,23,.35); }
+#axisChips { position:absolute; top:0; right:0; z-index:6; pointer-events:none; direction:ltr; overflow:visible; }
+.axis-chip { position:absolute; left:0; right:0; width:100%; height:18px; line-height:18px; font-size:11px; font-variant-numeric:tabular-nums; letter-spacing:-.2px; color:#fff; padding:0 4px; text-align:left; white-space:nowrap; overflow:hidden; box-shadow:inset 1px 0 rgba(255,255,255,.08), inset 0 -1px rgba(11,14,23,.35); }
 .alert-badge { display:inline-grid; place-items:center; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--red); color:#fff; font-size:.62rem; font-weight:700; }
 .alert-toast { display:none; position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:1200; max-width:min(92vw,560px); background:#131722; border:1px solid var(--yellow); color:#fff; border-radius:10px; padding:10px 14px; font-size:.82rem; box-shadow:0 8px 24px rgba(0,0,0,.5); }
 .alert-toast.show { display:block; }
 .tag { font-size:.68rem; padding:1px 6px; border-radius:4px; background:rgba(41,98,255,.18); color:#7aa2ff; }
 .axis-chip--cross { font-weight:700; z-index:3; }
 .axis-chip--last { font-weight:700; z-index:2; }
-.axis-chip--lastblock { display:flex; flex-direction:column; padding:0 3px; }
+.axis-chip--lastblock { display:flex; flex-direction:column; padding:0 4px; }
 .axis-chip-price { display:block; height:18px; line-height:18px; }
-.axis-chip-countdown { display:block; height:18px; line-height:18px; font-size:10px; box-shadow:inset 0 1px rgba(11,14,23,.45); }
-.axis-chip--hl { font-size:10px; font-weight:700; letter-spacing:-.4px; z-index:1; }
+.axis-chip-countdown { display:block; height:18px; line-height:18px; font-size:11px; }
+.axis-chip--hl { font-weight:700; z-index:1; overflow:visible; }
+.axis-chip-hltag { position:absolute; right:100%; top:0; height:18px; line-height:18px; padding:0 5px; color:#fff; box-shadow:inset 0 -1px rgba(11,14,23,.35); }
 .axis-chip--selected { font-weight:700; z-index:2; box-shadow:inset 0 0 0 1px #fff, inset 0 -1px rgba(11,14,23,.35); }
 .ind-row.sub { padding-inline-start:26px; }
 .ind-err { color:var(--red); font-size:.74rem; margin:-4px 0 8px; direction:ltr; text-align:left; white-space:pre-wrap; }

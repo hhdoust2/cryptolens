@@ -293,9 +293,9 @@ function drawingsSVG(W) {
 // ═══════════ برچسب قیمت روی محور (مثل TradingView): هر خط و رسم روی چارت، قیمتش روی نوار کنار قیمت ارز ═══════════
 function axisChipList() {
   const chips = [];
-  const add = (price, color, weight = 1, kind = '', text = '') => {
+  const add = (price, color, weight = 1, kind = '', text = '', tag = '') => {
     const y = candleSeries.priceToCoordinate(price);
-    if (y != null && isFinite(y)) chips.push({ y, price, color, weight, kind, text });
+    if (y != null && isFinite(y)) chips.push({ y, price, color, weight, kind, text, tag });
   };
   // رسم‌ها: نقطه‌ها و سطح‌های فیبو و ورود/هدف/حد ضرر پوزیشن
   curDrawings().forEach(d => {
@@ -327,8 +327,9 @@ function axisChipList() {
     try { range = priceChart.timeScale().getVisibleLogicalRange(); } catch (e) {}
     const hl = visibleHighLow(globalCandles, range ? range.from : 0, range ? range.to : globalCandles.length - 1);
     if (hl) {
-      add(hl.high.price, '#758696', 90, 'high', 'High ' + fmtPrice(hl.high.price));
-      add(hl.low.price, '#758696', 90, 'low', 'Low ' + fmtPrice(hl.low.price));
+      // مثل TradingView: برچسب High/Low دو تکه است؛ تگ «High»/«Low» سمت چپ محور و قیمت روی محور
+      add(hl.high.price, '#1d4e89', 90, 'high', fmtPrice(hl.high.price), 'High');
+      add(hl.low.price, '#1d4e89', 90, 'low', fmtPrice(hl.low.price), 'Low');
     }
   }
   // قیمت آخر ارز: لنگر دسته است تا برچسبش دقیقاً روی خط قیمت بماند
@@ -378,66 +379,54 @@ function isotonicChips(list) {
   });
   return list;
 }
-function fitChips(list, minTop, maxBottom, alignBottom) {
-  // گروه مرتب‌شده را داخل [minTop, maxBottom] می‌نشاند؛ اگر گروه بلندتر از فضا بود،
-  // به سمت سنجاق چسبیده می‌ماند و برچسب‌های دورتر از سنجاق حذف می‌شوند.
-  if (!list.length || maxBottom < minTop) return [];
-  isotonicChips(list);
-  const top0 = list[0].top, bottom0 = list[list.length - 1].top + list[list.length - 1].h;
-  let shift = 0;
-  if (alignBottom) {
-    if (bottom0 > maxBottom) shift = maxBottom - bottom0;
-    if (top0 + shift < minTop && bottom0 + shift <= maxBottom) shift = minTop - top0;
-  } else {
-    if (top0 < minTop) shift = minTop - top0;
-    if (bottom0 + shift > maxBottom && top0 + shift >= minTop) shift = maxBottom - bottom0;
-  }
-  list.forEach(c => { c.top += shift; c.y = c.top + c.anchor; });
-  return list.filter(c => c.top >= minTop && c.top + c.h <= maxBottom);
-}
 function deoverlapChips(chips, height) {
-  // مثل TradingView: همه‌ی برچسب‌ها به ترتیب قیمت روی محور می‌نشینند (بالاترین قیمت بالا)،
-  // بدون هم‌پوشانی و با کمترین جابه‌جایی از مقدار واقعی‌شان.
-  // برچسب سنجاق‌شده دقیقاً روی قیمتش می‌ماند: کراس‌هیر (۱۰۰۰)، رسم انتخاب‌شده (۵۰۰) و
-  // در نبود آن‌ها بلوک قیمت آخر (۱۰۰)؛ بقیه در دو گروه بالا و پایین دور آن می‌نشینند.
-  // بلوک قیمت آخر با شمارش معکوس یک واحد ۳۶ پیکسلی است: برچسب قیمت پایین‌تر از قیمت آخر
-  // زیر کل بلوک می‌نشیند، نه بین ردیف قیمت و شمارش معکوس.
+  // دقیقاً مثل TradingView:
+  // - همه‌ی برچسب‌ها به ترتیب قیمت روی محور می‌نشینند (قیمت بالاتر، بالاتر) و هر برچسب
+  //   روی قیمت واقعی خودش می‌ماند؛ فقط برچسب‌هایی که واقعاً روی هم می‌افتند به‌صورت یک
+  //   دسته‌ی چسبیده دور هم می‌نشینند و برچسب‌های دور از دسته دست نمی‌خورند.
+  // - بلوک قیمت آخر (قیمت + شمارش معکوس، یک واحد ۳۶ پیکسلی) لنگر ثابت است و هیچ‌وقت از
+  //   خط قیمت جابه‌جا نمی‌شود؛ برچسب پایین‌تر از قیمت آخر زیر کل بلوک می‌نشیند، نه بین
+  //   ردیف قیمت و شمارش معکوس. رسم انتخاب‌شده هم روی قیمت خودش می‌ماند (اولویت بعد از قیمت آخر).
+  // - برچسب کراس‌هیر پوشاننده است: دقیقاً روی قیمت کراس‌هیر و روی بقیه می‌نشیند و هیچ
+  //   برچسبی (از جمله بلوک قیمت آخر) را جابه‌جا نمی‌کند.
   const HALF = 9;
-  const list = chips
+  const norm = chips
     .filter(c => c.y >= -HALF && c.y <= height + HALF)
     .map(c => {
       const h = c.h > 0 ? c.h : 18, anchor = c.anchor != null ? c.anchor : 9;
-      return { ...c, h, anchor, targetTop: c.y - anchor, weight: c.weight > 0 ? c.weight : 1 };
+      const w = c.kind === 'last' ? 1e9 : c.kind === 'selected' ? 1e6 : 1;
+      return { ...c, h, anchor, targetTop: c.y - anchor, weight: w };
     })
     .sort((a, b) => (a.targetTop - b.targetTop) || ((b.price || 0) - (a.price || 0)) || (b.weight - a.weight));
-  if (!list.length || height < 18) return [];
+  if (!norm.length || height < 18) return [];
 
-  const pinIdx = list.reduce((best, c, i) => {
-    if (c.weight < 100) return best;
-    if (best < 0) return i;
-    return c.weight > list[best].weight ? i : best;
-  }, -1);
-  if (pinIdx >= 0) {
-    const pin = list[pinIdx];
-    pin.top = Math.min(height - pin.h, Math.max(0, pin.targetTop));
-    pin.y = pin.top + pin.anchor;
-    const above = fitChips(list.slice(0, pinIdx), 0, pin.top, true);
-    const below = fitChips(list.slice(pinIdx + 1), pin.top + pin.h, height, false);
-    return [...above, pin, ...below].sort((a, b) => a.top - b.top);
-  }
+  const cross = norm.filter(c => c.kind === 'cross');
+  cross.forEach(c => { c.top = Math.min(height - c.h, Math.max(0, c.targetTop)); c.y = c.top + c.anchor; });
+  const list = norm.filter(c => c.kind !== 'cross');
+  if (!list.length) return cross;
 
   isotonicChips(list);
-  // کل دسته داخل پنل بماند؛ اگر از پنل بلندتر بود، لنگر را نگه می‌داریم و بیرونی‌ها حذف می‌شوند
+  const last = list.find(c => c.kind === 'last');
   let shift = 0;
-  const top0 = list[0].top, bottom0 = list[list.length - 1].top + list[list.length - 1].h;
-  if (top0 < 0) shift = -top0;
-  if (bottom0 + shift > height) shift = height - bottom0;
-  if (top0 + shift < 0) {
-    const anchor = list.reduce((best, c) => c.weight > best.weight ? c : best, list[0]);
-    shift = Math.min(height - anchor.h, Math.max(0, anchor.targetTop)) - anchor.top;
+  if (last) {
+    // لنگر قیمت آخر دقیقاً روی خط قیمت می‌ماند؛ فقط اگر خود قیمت بیرون پنل باشد به لبه می‌چسبد.
+    // برچسب‌هایی که از پنل بیرون می‌افتند حذف می‌شوند، نه اینکه کل دسته جابه‌جا شود.
+    shift = Math.min(height - last.h, Math.max(0, last.targetTop)) - last.top;
+  } else {
+    const top0 = list[0].top, bottom0 = list[list.length - 1].top + list[list.length - 1].h;
+    if (top0 < 0) shift = -top0;
+    if (bottom0 + shift > height) shift = height - bottom0;
+    if (top0 + shift < 0) {
+      const anchor = list.reduce((best, c) => c.weight > best.weight ? c : best, list[0]);
+      shift = Math.min(height - anchor.h, Math.max(0, anchor.targetTop)) - anchor.top;
+    }
   }
-  list.forEach(c => { c.top += shift; c.y = c.top + c.anchor; });
-  return list.filter(c => c.top >= 0 && c.top + c.h <= height);
+  list.forEach(c => {
+    c.top = Math.round((c.top + shift) * 100) / 100;
+    c.y = Math.round((c.top + c.anchor) * 100) / 100;
+  });
+  const placed = list.filter(c => c.top >= 0 && c.top + c.h <= height);
+  return placed.concat(cross).sort((a, b) => a.top - b.top);
 }
 function renderAxisChips() {
   const el = document.getElementById('axisChips');
@@ -454,6 +443,9 @@ function renderAxisChips() {
     // بلوک قیمت آخر مثل TradingView: ردیف قیمت بالا و شمارش معکوس چسبیده زیر همان ردیف، در یک بلوک
     if (c.kind === 'last' && c.countdown)
       return `<div class="${cls} axis-chip--lastblock" style="${style};height:36px"><span class="axis-chip-price">${fmtPrice(c.price)}</span><span class="axis-chip-countdown">${c.countdown}</span></div>`;
+    // High/Low مثل TradingView: تگ «High»/«Low» سمت چپ محور (روی لبه‌ی چارت) و قیمت روی محور
+    if ((c.kind === 'high' || c.kind === 'low') && c.tag)
+      return `<div class="${cls}" style="${style}"><span class="axis-chip-hltag" style="background:${c.color}">${c.tag}</span>${c.text || fmtPrice(c.price)}</div>`;
     return `<div class="${cls}" style="${style}">${c.text || fmtPrice(c.price)}</div>`;
   }).join('');
 }
