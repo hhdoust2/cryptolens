@@ -1,6 +1,23 @@
 // Serverless: دریافت کندل از Binance با اعتبارسنجی ورودی (فقط مقادیر مجاز فرانت‌اند پذیرفته می‌شوند)
+// میزبان‌ها به ترتیب امتحان می‌شوند: data-api.binance.vision داده‌ی عمومی بازار است و
+// محدودیت منطقه‌ای api.binance.com (خطای 451 روی آی‌پی‌های آمریکا/ورسل) را ندارد.
 const INTERVALS = ['15m', '30m', '1h', '4h', '1d', '1w'];
 const SYMBOL_RE = /^[A-Z0-9]{2,20}$/;
+const HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
+
+async function fetchBinance(pathWithQuery) {
+  let lastErr = null;
+  for (const host of HOSTS) {
+    try {
+      const response = await fetch(`${host}${pathWithQuery}`, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(`Binance API error: ${response.status}`);
+      return await response.json();
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('Binance API error: پاسخ نامعتبر');
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -24,14 +41,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const qs = new URLSearchParams({ symbol, interval, limit: String(limit) });
-    const url = `https://api.binance.com/api/v3/klines?${qs.toString()}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-
-    if (!response.ok) {
-      throw new Error(`Binance API error: ${response.status}`);
-    }
-
-    const raw = await response.json();
+    const raw = await fetchBinance(`/api/v3/klines?${qs.toString()}`);
     if (!Array.isArray(raw)) {
       throw new Error('Binance API error: پاسخ نامعتبر');
     }

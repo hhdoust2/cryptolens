@@ -1,6 +1,23 @@
 // Serverless: قیمت و تغییر ۲۴ ساعته‌ی چند ارز از Binance برای لیست سایدبار (با اعتبارسنجی ورودی)
+// میزبان‌ها به ترتیب امتحان می‌شوند: data-api.binance.vision داده‌ی عمومی بازار است و
+// محدودیت منطقه‌ای api.binance.com (خطای 451 روی آی‌پی‌های آمریکا/ورسل) را ندارد.
 const SYMBOL_RE = /^[A-Z0-9]{2,20}$/;
 const MAX_SYMBOLS = 50;
+const HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
+
+async function fetchBinance(pathWithQuery) {
+  let lastErr = null;
+  for (const host of HOSTS) {
+    try {
+      const response = await fetch(`${host}${pathWithQuery}`, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(`Binance API error: ${response.status}`);
+      return await response.json();
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('Binance API error: پاسخ نامعتبر');
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -17,14 +34,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const qs = new URLSearchParams({ symbols: JSON.stringify(symbols) });
-    const url = `https://api.binance.com/api/v3/ticker/24hr?${qs.toString()}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-
-    if (!response.ok) {
-      throw new Error(`Binance API error: ${response.status}`);
-    }
-
-    const rawData = await response.json();
+    const rawData = await fetchBinance(`/api/v3/ticker/24hr?${qs.toString()}`);
     if (!Array.isArray(rawData)) {
       throw new Error('Binance API error: پاسخ نامعتبر');
     }
