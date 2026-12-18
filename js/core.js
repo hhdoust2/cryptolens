@@ -64,12 +64,13 @@ function refreshStar() {
 const LS_KEY = 'ta_settings_v1';
 const INTERVALS = ['15m', '30m', '1h', '4h', '1d', '1w'];
 const ANCHOR_KEY_RE = new RegExp('^[A-Za-z0-9]{2,20}\\|(' + INTERVALS.join('|') + ')(\\|ha)?$');   // کلید لنگر OBV: نماد|تایم‌فریم(|ha)
-const OV_TYPES = { sma: 'SMA', ema: 'EMA', bb: 'Bollinger', vwap: 'VWAP', alligator: 'Alligator' };
+const OV_TYPES = { sma: 'SMA', ema: 'EMA', bb: 'Bollinger', dc: 'Donchian', vwap: 'VWAP', alligator: 'Alligator' };
 const OV_COLORS = ['#f59e0b', '#3b82f6', '#a855f7', '#14b8a6', '#ec4899', '#84cc16'];
 // نام و رنگ پیش‌فرض هر خط؛ پنل تنظیمات برای هرکدام یک انتخاب رنگ جدا نشان می‌دهد
 const LINE_DEFS = {
   sma: [['SMA', '#f59e0b']], ema: [['EMA', '#3b82f6']],
   bb: [['Mid', '#a855f7'], ['Up', '#a855f7'], ['Low', '#a855f7']],
+  dc: [['Upper', '#2962ff'], ['Lower', '#ef5350'], ['Basis', '#9ca3af']],
   vwap: [['VWAP', '#14b8a6']],
   alligator: [['Jaw', '#2962ff'], ['Teeth', '#ef5350'], ['Lips', '#26a69a']],
   volume: [['Up', '#26a69a'], ['Down', '#ef5350']],
@@ -83,6 +84,9 @@ const LINE_DEFS = {
   mom: [['MOM', '#ffa726']], mfi: [['MFI', '#00bcd4']],
 };
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+// رنگ پیش‌فرض هر سطح فیبوناچی (به ترتیب سطح‌ها؛ در پنل برای هر سطح جدا قابل تغییر است)
+const FIB_DEFAULT_COLORS = ['#9ca3af', '#ef5350', '#f59e0b', '#26a69a', '#3b82f6', '#a855f7', '#9ca3af', '#ec4899', '#14b8a6'];
+function defaultFibColor(i) { return FIB_DEFAULT_COLORS[i % FIB_DEFAULT_COLORS.length]; }
 function defaultLineColors(key, baseColor) {
   const defs = (LINE_DEFS[key] || []).map(d => d[1]);
   if (COLOR_RE.test(baseColor || '')) {
@@ -110,6 +114,8 @@ function defaultSettings() {
   return {
     v: 2, symbol: 'BTCUSDT', iv: '4h', limit: 500, paneH: {}, lockChart: false, lockIndicators: false, magnet: true, drawColor: '#f59e0b',
     fibLevels: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618],
+    fibColors: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(defaultFibColor),
+    showCountdown: true, showHighLow: true, haRealPrice: true,
     overlays: [], volume: { on: false, lineColors: defaultLineColors('volume') },
     rsi:   { on: true, period: 14, ob: 70, os: 30, lineColors: defaultLineColors('rsi') },
     macd:  { on: true, fast: 12, slow: 26, sig: 9, lineColors: defaultLineColors('macd') },
@@ -156,6 +162,11 @@ function sanitizeSettings(raw, imported) {
     const f = raw.fibLevels.map(parseFloat).filter(x => isFinite(x) && x >= -10 && x <= 20).slice(0, 15);
     if (f.length) o.fibLevels = f;
   }
+  // رنگ هر سطح فیبوناچی هم‌طول سطح‌ها می‌ماند (سطح تازه رنگ پیش‌فرض می‌گیرد)
+  o.fibColors = o.fibLevels.map((_, i) => Array.isArray(raw.fibColors) && COLOR_RE.test(raw.fibColors[i] || '') ? raw.fibColors[i] : defaultFibColor(i));
+  o.showCountdown = toBool(raw.showCountdown, true);   // شمارش معکوس بسته‌شدن کندل زیر برچسب قیمت
+  o.showHighLow = toBool(raw.showHighLow, true);       // برچسب High/Low محدوده‌ی قابل مشاهده
+  o.haRealPrice = toBool(raw.haRealPrice, true);       // در هیکن‌آشی، قیمت واقعی روی محور (مثل TradingView)
   if (Array.isArray(raw.overlays)) {
     o.overlays = raw.overlays.slice(0, 12).filter(x => x && OV_TYPES[x.type]).map((x, i) => {
       const base = COLOR_RE.test(x.color || '') ? x.color : OV_COLORS[i % OV_COLORS.length];
@@ -278,7 +289,7 @@ function restoreFromFile(inp) {
 }
 function resetSettings() {
   if (!confirm('تنظیمات اندیکاتورهای آماده به پیش‌فرض برگردد؟ (اسکریپت‌ها، رسم‌ها و ارزهای ذخیره‌شده حفظ می‌شوند)')) return;
-  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, fibLevels: S.fibLevels, paneH: S.paneH, lockChart: S.lockChart, lockIndicators: S.lockIndicators, customIndicators: S.customIndicators };
+  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, fibLevels: S.fibLevels, fibColors: S.fibColors, showCountdown: S.showCountdown, showHighLow: S.showHighLow, haRealPrice: S.haRealPrice, paneH: S.paneH, lockChart: S.lockChart, lockIndicators: S.lockIndicators, customIndicators: S.customIndicators };
   S = sanitizeSettings(Object.assign(defaultSettings(), keep));
   saveSettings(); applyIndicatorVisibility(); if (typeof refreshToolbar === 'function') refreshToolbar();
   if (lastCandles.length) renderAll(false);
@@ -339,6 +350,8 @@ function updSetting(k, v) {
   if (k === 'tz' && lastCandles.length) renderAll(false);
   if (k === 'refresh') { startAutoRefresh(); if (typeof startWlAutoRefresh === 'function') startWlAutoRefresh(); }
   if (k === 'chartType') { updateHaBtn(); if (lastCandles.length) renderAll(false); }
+  if (k === 'haRealPrice' && lastCandles.length) renderAll(false);
+  if ((k === 'showHighLow' || k === 'showCountdown') && typeof scheduleAlign === 'function') scheduleAlign();
   renderPanel();
   if (k === 'limit') loadData();
 }

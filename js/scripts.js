@@ -12,6 +12,7 @@ function makeTA(candles) {
     rsi: (src, p) => src.length > (p || 14) ? calcRSI(src, p || 14) : src.map(() => null),
     atr: p => calcATR(candles, p || 14),
     bb: (src, p, m) => calcBB(src, p || 20, m || 2),
+    donchian: p => calcDonchian(candles, p || 20),
     macd: (src, f, s, sg) => { const r = calcMACD(src, f || 12, s || 26, sg || 9); return { macd: r.ml, signal: r.sl, hist: r.hl }; },
     stoch: (k, d, sm) => calcStoch(candles, k || 14, d || 3, sm || 3),
     vwap: () => calcVWAP(candles, currentIv),

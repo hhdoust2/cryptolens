@@ -128,7 +128,7 @@
   <textarea id="edCode" class="code-ed" spellcheck="false" onkeydown="edKey(event)"></textarea>
   <details><summary style="cursor:pointer;font-size:.78rem;color:var(--muted)">راهنمای API</summary><pre class="code-doc">متغیرها (آرایه هم‌طول کندل‌ها): open high low close volume time
 ta.sma(src,len)  ta.ema(src,len)  ta.rsi(src,len)  ta.atr(len)
-ta.bb(src,len,mult) -> {mid,up,lo}     ta.macd(src,fast,slow,sig) -> {macd,signal,hist}
+ta.bb(src,len,mult) -> {mid,up,lo}     ta.donchian(len) -> {up,lo,mid}     ta.macd(src,fast,slow,sig) -> {macd,signal,hist}
 ta.stoch(k,d,smooth) -> {k,d}          ta.vwap()   ta.obv()   ta.roc(src,len)   ta.adx(len) -> {adx,pdi,mdi}   ta.cci(len)   ta.wpr(len)   ta.mom(src,len)   ta.mfi(len)   ta.smma(src,len)
 ta.highest(src,len)  ta.lowest(src,len)  ta.change(src,n)
 ta.crossover(a,b)  ta.crossunder(a,b)  ta.gt(a,b)  ta.lt(a,b)  ta.and(..)  ta.or(..)  ta.not(a)   (a و b آرایه یا عدد)

@@ -21,6 +21,10 @@ const ALERT_KINDS = [
   { id: 'bbLowerDown', label: 'قیمت باند پایین بولینگر را شکست', cat: 'trend', param: 'period', defPeriod: 20, priceDomain: true },
   { id: 'bbMidUp', label: 'قیمت خط وسط بولینگر را به بالا قطع کرد', cat: 'trend', param: 'period', defPeriod: 20, priceDomain: true },
   { id: 'bbMidDown', label: 'قیمت خط وسط بولینگر را به پایین قطع کرد', cat: 'trend', param: 'period', defPeriod: 20, priceDomain: true },
+  { id: 'dcUpperUp', label: 'قیمت سقف دونچین را شکست', cat: 'trend', param: 'period', defPeriod: 20, priceDomain: true },
+  { id: 'dcLowerDown', label: 'قیمت کف دونچین را شکست', cat: 'trend', param: 'period', defPeriod: 20, priceDomain: true },
+  { id: 'dcMidUp', label: 'قیمت خط وسط دونچین را به بالا قطع کرد', cat: 'trend', param: 'period', defPeriod: 20, priceDomain: true },
+  { id: 'dcMidDown', label: 'قیمت خط وسط دونچین را به پایین قطع کرد', cat: 'trend', param: 'period', defPeriod: 20, priceDomain: true },
   { id: 'vwapCrossUp', label: 'قیمت VWAP را به بالا قطع کرد', cat: 'trend', param: 'none', priceDomain: true },
   { id: 'vwapCrossDown', label: 'قیمت VWAP را به پایین قطع کرد', cat: 'trend', param: 'none', priceDomain: true },
   { id: 'alligatorUp', label: 'لب‌های تمساح دندان را به بالا قطع کرد', cat: 'trend', param: 'none', priceDomain: true },
@@ -129,6 +133,11 @@ function evaluateRule(r, candles) {
     case 'bbLowerDown': { const b = calcBB(closes, r.period, 2); return { hit: below(closes, b.lo), detail: 'باند پایین ' + det(b.lo) }; }
     case 'bbMidUp': { const b = calcBB(closes, r.period, 2); return { hit: above(closes, b.mid), detail: 'خط وسط ' + det(b.mid) }; }
     case 'bbMidDown': { const b = calcBB(closes, r.period, 2); return { hit: below(closes, b.mid), detail: 'خط وسط ' + det(b.mid) }; }
+    // دونچین با کانال کندل قبلی سنجیده می‌شود: سقف/کف شامل کندل جاری است و قیمت نمی‌تواند از آن رد شود؛ شکست یعنی ردشدن از کانال قبلی
+    case 'dcUpperUp': { const d = calcDonchian(candles, r.period), s = [null, ...d.up.slice(0, -1)]; return { hit: above(closes, s), detail: 'سقف دونچین ' + det(s) }; }
+    case 'dcLowerDown': { const d = calcDonchian(candles, r.period), s = [null, ...d.lo.slice(0, -1)]; return { hit: below(closes, s), detail: 'کف دونچین ' + det(s) }; }
+    case 'dcMidUp': { const d = calcDonchian(candles, r.period), s = [null, ...d.mid.slice(0, -1)]; return { hit: above(closes, s), detail: 'خط وسط دونچین ' + det(s) }; }
+    case 'dcMidDown': { const d = calcDonchian(candles, r.period), s = [null, ...d.mid.slice(0, -1)]; return { hit: below(closes, s), detail: 'خط وسط دونچین ' + det(s) }; }
     case 'vwapCrossUp': { const v = calcVWAP(candles, r.interval); return { hit: above(closes, v), detail: 'VWAP ' + det(v) }; }
     case 'vwapCrossDown': { const v = calcVWAP(candles, r.interval); return { hit: below(closes, v), detail: 'VWAP ' + det(v) }; }
     case 'alligatorUp': { const g = calcAlligator(candles, 13, 8, 5); return { hit: above(g.lips, g.teeth), detail: 'لب‌ها ' + det(g.lips) }; }

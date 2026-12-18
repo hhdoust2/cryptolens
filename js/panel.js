@@ -35,6 +35,13 @@ function updPane(key, prop, val) {
   S = sanitizeSettings(S);
   onIndChange();
 }
+function updFibColor(i, val) {
+  if (!COLOR_RE.test(val)) return;
+  S.fibColors = S.fibLevels.map((_, j) => (S.fibColors && COLOR_RE.test(S.fibColors[j] || '')) ? S.fibColors[j] : defaultFibColor(j));
+  S.fibColors[i] = val;
+  saveSettings(); drawVersion++;
+  renderPanel();
+}
 function updLineColor(key, i, val) {
   if (!S[key] || !COLOR_RE.test(val)) return;
   S[key].lineColors = sanitizeLineColors(key, S[key].lineColors);
@@ -100,7 +107,7 @@ function renderPanel() {
     <div class="ind-sec"><h4>روی نمودار قیمت</h4>${ovRows}
       <div class="ind-add">
         <button onclick="addOv('ema')">+ EMA</button><button onclick="addOv('sma')">+ SMA</button>
-        <button onclick="addOv('bb')">+ Bollinger</button><button onclick="addOv('vwap')">+ VWAP</button>
+        <button onclick="addOv('bb')">+ Bollinger</button><button onclick="addOv('dc')">+ Donchian</button><button onclick="addOv('vwap')">+ VWAP</button>
         <button onclick="addOv('alligator')">+ Alligator</button>
       </div>
       ${paneRow('volume', 'Volume', '<span class="no-data">نمایش حجم زیر نمودار قیمت</span>')}
@@ -143,6 +150,12 @@ function renderPanel() {
         <label>بروزرسانی خودکار قیمت<select onchange="updSetting('refresh',this.value)">${[[0, 'خاموش'], [15, 'هر ۱۵ ثانیه'], [30, 'هر ۳۰ ثانیه'], [60, 'هر ۱ دقیقه'], [300, 'هر ۵ دقیقه']].map(([v, t]) => `<option value="${v}" ${S.refresh === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       </div>
       <div class="ind-params-row ind-general-row"><label style="flex:1"><span>سطوح فیبوناچی</span><input type="text" style="flex:1;direction:ltr" value="${S.fibLevels.join(', ')}" onchange="updSetting('fibLevels',this.value)"></label></div>
+      <div class="ind-colors-row"><span class="ind-row-label">رنگ سطوح فیبوناچی</span>${S.fibLevels.map((l, i) => `<label class="line-color"><input type="color" value="${fibColor(i)}" onchange="updFibColor(${i},this.value)" aria-label="رنگ سطح ${l}"><span>${l}</span></label>`).join('')}</div>
+      <div class="ind-params-row ind-general-row">
+        <label><input type="checkbox" ${S.showCountdown ? 'checked' : ''} onchange="updSetting('showCountdown',this.checked)">شمارش معکوس بسته‌شدن کندل زیر برچسب قیمت</label>
+        <label><input type="checkbox" ${S.showHighLow ? 'checked' : ''} onchange="updSetting('showHighLow',this.checked)">برچسب High/Low محدوده‌ی قابل مشاهده</label>
+        <label><input type="checkbox" ${S.haRealPrice ? 'checked' : ''} onchange="updSetting('haRealPrice',this.checked)">در هیکن‌آشی: نمایش قیمت واقعی روی محور</label>
+      </div>
       <div class="ind-params-row ind-general-row"><button onclick="resetLayout()">↺ بازنشانی اندازه و ترتیب پنل‌ها</button></div>
       </div>
     </div>

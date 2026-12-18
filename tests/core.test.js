@@ -98,3 +98,17 @@ test('sanitizeSettings: قفل چارت و قفل اندیکاتورها جدا 
   const separate2 = X.sanitizeSettings({ lockChart: false, lockIndicators: true });
   assert.equal(separate2.lockChart, false); assert.equal(separate2.lockIndicators, true);
 });
+
+test('sanitizeSettings: دونچین، رنگ سطح‌های فیبوناچی و تنظیم‌های نمایشی تازه', () => {
+  const d = X.sanitizeSettings({});
+  assert.equal(d.showCountdown, true); assert.equal(d.showHighLow, true); assert.equal(d.haRealPrice, true);
+  assert.equal(d.fibColors.length, d.fibLevels.length);
+  assert.equal(d.fibColors[1], '#ef5350');
+  const o = X.sanitizeSettings({ showCountdown: false, haRealPrice: false, fibLevels: [0, 0.5, 1], fibColors: ['#112233', 'bad'] });
+  assert.equal(o.showCountdown, false); assert.equal(o.haRealPrice, false); assert.equal(o.showHighLow, true);
+  assert.deepEqual(Array.from(o.fibColors), ['#112233', '#ef5350', '#f59e0b']);   // رنگ نامعتبر و سطح تازه: پیش‌فرض
+  const dc = X.sanitizeSettings({ overlays: [{ type: 'dc', period: 30, lineColors: ['#111111', '#222222'] }] }).overlays[0];
+  assert.equal(dc.type, 'dc'); assert.equal(dc.period, 30);
+  assert.deepEqual(Array.from(dc.lineColors), ['#111111', '#222222', '#9ca3af']);   // Basis پیش‌فرض می‌ماند
+  assert.equal(X.sanitizeSettings({ showHighLow: 'x' }).showHighLow, true);        // مقدار غیربولین: پیش‌فرض
+});

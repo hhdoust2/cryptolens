@@ -12,7 +12,11 @@ const DRAW_DEFS = {
   short: { n: 3, hint: 'پوزیشن فروش (ورود، هدف، حد ضرر)' },
   range: { n: 2, hint: 'بازه قیمت (تغییر، درصد، تعداد کندل)' }
 };
-const FIB_COLORS = ['#9ca3af', '#ef5350', '#f59e0b', '#26a69a', '#3b82f6', '#a855f7', '#9ca3af', '#ec4899', '#14b8a6'];
+const FIB_COLORS = FIB_DEFAULT_COLORS;   // پیش‌فرض‌ها در core.js؛ رنگ هر سطح از تنظیمات کاربر می‌آید
+function fibColor(i) {
+  const c = S.fibColors && S.fibColors[i];
+  return COLOR_RE.test(c || '') ? c : defaultFibColor(i);
+}
 let allDrawings = {}, drawSymbol = '', drawTool = 'cursor', draft = null, cursorPx = null;
 let selectedId = null, drawVersion = 0, dragging = null, lastDrawSig = '';
 
@@ -249,7 +253,7 @@ function drawOne(d, P, W, sel) {
       const price = d.pts[1].p + (d.pts[0].p - d.pts[1].p) * l, y = candleSeries.priceToCoordinate(price);
       if (y == null) return;
       ys.push(y);
-      const col = FIB_COLORS[i % FIB_COLORS.length];
+      const col = fibColor(i);
       s += svgLine(xl, y, W, y, col, sel ? 1.6 : 1) + svgText(W - 4, y - 3, `${l} (${fmtPrice(price)})`, col, 'end');
     });
     if (canHit && ys.length) {   // کل ناحیه‌ی فیبو قابل گرفتن است
@@ -289,16 +293,16 @@ function drawingsSVG(W) {
 // ═══════════ برچسب قیمت روی محور (مثل TradingView): هر خط و رسم روی چارت، قیمتش روی نوار کنار قیمت ارز ═══════════
 function axisChipList() {
   const chips = [];
-  const add = (price, color, weight = 1, kind = '') => {
+  const add = (price, color, weight = 1, kind = '', text = '') => {
     const y = candleSeries.priceToCoordinate(price);
-    if (y != null && isFinite(y)) chips.push({ y, price, color, weight, kind });
+    if (y != null && isFinite(y)) chips.push({ y, price, color, weight, kind, text });
   };
   // رسم‌ها: نقطه‌ها و سطح‌های فیبو و ورود/هدف/حد ضرر پوزیشن
   curDrawings().forEach(d => {
     const sel = d.id === selectedId, w = sel ? 500 : 1, k = sel ? 'selected' : '';
     if (d.type === 'hline') { if (d.pts[0]) add(d.pts[0].p, d.color, w, k); }
     else if (d.type === 'fib') {
-      S.fibLevels.forEach((l, i) => add(d.pts[1].p + (d.pts[0].p - d.pts[1].p) * l, FIB_COLORS[i % FIB_COLORS.length], w, k));
+      S.fibLevels.forEach((l, i) => add(d.pts[1].p + (d.pts[0].p - d.pts[1].p) * l, fibColor(i), w, k));
     } else if (d.type === 'long' || d.type === 'short') {
       if (d.pts[0]) add(d.pts[0].p, '#2962ff', w, k);
       if (d.pts[1]) add(d.pts[1].p, '#26a69a', w, k);
@@ -317,10 +321,32 @@ function axisChipList() {
     const c = globalCandles[crossIdx];
     add(c.close, '#758696', 1000, 'cross');
   }
+  // سقف و کف محدوده‌ی قابل مشاهده (مثل TradingView): با جابجایی/زوم چارت به‌روز می‌شود
+  if (S.showHighLow && globalCandles.length) {
+    let range = null;
+    try { range = priceChart.timeScale().getVisibleLogicalRange(); } catch (e) {}
+    const hl = visibleHighLow(globalCandles, range ? range.from : 0, range ? range.to : globalCandles.length - 1);
+    if (hl) {
+      add(hl.high.price, '#758696', 90, 'high', 'High ' + fmtPrice(hl.high.price));
+      add(hl.low.price, '#758696', 90, 'low', 'Low ' + fmtPrice(hl.low.price));
+    }
+  }
   // قیمت آخر ارز: لنگر دسته است تا برچسبش دقیقاً روی خط قیمت بماند
+  // در هیکن‌آشی با تنظیم «قیمت واقعی»، برچسب قیمت واقعی بازار را نشان می‌دهد
   if (globalCandles.length) {
-    const c = globalCandles[globalCandles.length - 1];
-    add(c.close, c.close >= c.open ? '#26a69a' : '#ef5350', 100, 'last');
+    const disp = globalCandles[globalCandles.length - 1];
+    const real = (S.chartType === 'ha' && S.haRealPrice && typeof lastCandles !== 'undefined' && lastCandles.length)
+      ? lastCandles[lastCandles.length - 1] : null;
+    const lp = real ? real.close : disp.close;
+    const lc = (real ? real.close >= real.open : disp.close >= disp.open) ? '#26a69a' : '#ef5350';
+    add(lp, lc, 100, 'last');
+    // شمارش معکوس بسته‌شدن کندل جاری، چسبیده زیر برچسب قیمت (مثل TradingView)
+    if (S.showCountdown) {
+      const y = candleSeries.priceToCoordinate(lp);
+      const rem = candleCountdown(disp.time, IV_SEC[currentIv] || 1, Date.now() / 1000);
+      if (y != null && isFinite(y) && rem != null)
+        chips.push({ y: y + 18, price: lp, color: lc, weight: 99, kind: 'countdown', text: fmtCountdown(rem) });
+    }
   }
   return chips;
 }
@@ -396,7 +422,7 @@ function renderAxisChips() {
   w = Math.max(50, w);
   el.style.width = w + 'px'; el.style.height = H + 'px';
   el.innerHTML = chips.map(c =>
-    `<div class="axis-chip${c.kind === 'cross' ? ' axis-chip--cross' : ''}${c.kind === 'selected' ? ' axis-chip--selected' : ''}" style="top:${Math.round(c.y - 9)}px;background:${c.color};color:${axisLabelTextColor(c.color)}">${fmtPrice(c.price)}</div>`).join('');
+    `<div class="axis-chip${c.kind === 'cross' ? ' axis-chip--cross' : ''}${c.kind === 'selected' ? ' axis-chip--selected' : ''}${c.kind === 'countdown' ? ' axis-chip--countdown' : ''}${c.kind === 'high' || c.kind === 'low' ? ' axis-chip--hl' : ''}${c.kind === 'last' ? ' axis-chip--last' : ''}" style="top:${Math.round(c.y - 9)}px;background:${c.color};color:${axisLabelTextColor(c.color)}">${c.text || fmtPrice(c.price)}</div>`).join('');
 }
 function drawLoop() {
   try {
@@ -437,6 +463,13 @@ function initDrawings() {
     else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
   });
   refreshToolbar();
+  // شمارش معکوس هر ثانیه فقط متن خودش را عوض می‌کند (بدون بازسازی کل برچسب‌ها)
+  setInterval(() => {
+    if (!S.showCountdown || !globalCandles.length) return;
+    const el = document.querySelector('.axis-chip--countdown'); if (!el) return;
+    const last = globalCandles[globalCandles.length - 1];
+    el.textContent = fmtCountdown(candleCountdown(last.time, IV_SEC[currentIv] || 1, Date.now() / 1000));
+  }, 1000);
   requestAnimationFrame(drawLoop);
 }
 function beginDrag(e, info) {

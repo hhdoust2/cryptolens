@@ -2,6 +2,7 @@
 
 let priceChart, rsiChart, macdChart;
 let candleSeries, rsiSeries, rsiOB, rsiOS, macdLineSeries, macdSignalSeries, macdHistSeries;
+let realPriceSeries = null;   // در هیکن‌آشی: خط قیمت واقعی (خود خط نامرئی است، فقط خط‌چین قیمتش دیده می‌شود)
 let globalCandles = [], globalRsi = [], globalMacdL = [], globalMacdS = [], globalMacdH = [];
 let lastPricePrecision = 2;
 let isSyncing = false;
@@ -60,6 +61,13 @@ function renderOverlays(candles, times) {
       line(b.up, upC, 1); line(b.lo, loC, 1); line(b.mid, midC, 1, 2);
       overlayDefs.push({ label: `BB ${o.period},${o.mult} `, color: midC, vals: b.mid });
       axisOverlayDefs.push({ vals: b.up, color: upC }, { vals: b.mid, color: midC }, { vals: b.lo, color: loC });
+    } else if (o.type === 'dc') {
+      const d = calcDonchian(candles, o.period);
+      const upC = lineColor('dc', o, 0), loC = lineColor('dc', o, 1), midC = lineColor('dc', o, 2);
+      line(d.up, upC, 1.5); line(d.lo, loC, 1.5); line(d.mid, midC, 1, 2);
+      overlayDefs.push({ label: `DC ${o.period} Upper `, color: upC, vals: d.up },
+        { label: 'Lower ', color: loC, vals: d.lo }, { label: 'Basis ', color: midC, vals: d.mid });
+      axisOverlayDefs.push({ vals: d.up, color: upC }, { vals: d.mid, color: midC }, { vals: d.lo, color: loC });
     } else if (o.type === 'vwap') {
       const v = calcVWAP(candles, currentIv), color = lineColor('vwap', o, 0);
       line(v, color);
@@ -221,6 +229,9 @@ function initCharts() {
     priceLineStyle: LightweightCharts.LineStyle.Dashed,
     priceFormat: { type: 'price', precision: 2, minMove: 0.01 }, // مقدار اولیه (BTC)؛ در هر رندر بر اساس قیمت پویا میشود
   });
+  realPriceSeries = priceChart.addLineSeries({ color: 'rgba(0,0,0,0)', lineWidth: 1,
+    priceLineVisible: false, priceLineWidth: 1, priceLineStyle: LightweightCharts.LineStyle.Dashed,
+    lastValueVisible: false, crosshairMarkerVisible: false });
 
   // RSI
   document.getElementById('chart-rsi').style.height = h.rsi + 'px';
@@ -400,6 +411,16 @@ function renderAll(resetView, quiet) {   // quiet: بروزرسانی بی‌ص�
     lastPricePrecision = calcPricePrecision(closes[closes.length - 1]);
     candleSeries.applyOptions({ priceFormat: { type: 'price', precision: lastPricePrecision, minMove: Math.pow(10, -lastPricePrecision) } });
     candleSeries.setData(candles.map((c, i) => ({ ...c, time: times[i] })));
+    // هیکن‌آشی + «قیمت واقعی»: خط‌چین و برچسب محور قیمت واقعی است، نه قیمت هیکن‌آشی (مثل TradingView)
+    const haReal = S.chartType === 'ha' && S.haRealPrice && lastCandles.length > 0;
+    candleSeries.applyOptions({ priceLineVisible: !haReal });
+    if (realPriceSeries) {
+      if (haReal) {
+        const rc = lastCandles[lastCandles.length - 1];
+        realPriceSeries.applyOptions({ priceLineVisible: true, priceLineColor: rc.close >= rc.open ? '#26a69a' : '#ef5350' });
+        realPriceSeries.setData(lastCandles.map((c, i) => ({ time: times[i], value: c.close })));
+      } else { realPriceSeries.applyOptions({ priceLineVisible: false }); realPriceSeries.setData([]); }
+    }
     if (!quiet) priceChart.priceScale('right').applyOptions({ autoScale: true });
     rsiSeries.applyOptions({ color: lineColor('rsi', S.rsi, 0) });
     rsiSeries.setData(toSeries(times, rsiArr));
@@ -653,6 +674,14 @@ function scheduleAlign() {   // پهنای محور قیمت همه‌ی چار�
     alignTimer = setTimeout(() => {
       let mx = 0;
       charts.forEach(ch => { try { mx = Math.max(mx, ch.priceScale('right').width()); } catch (e) {} });
+      // برچسب High/Low از عدد قیمت پهن‌تر است؛ محور آن‌قدر باز می‌شود که متن کامل دیده شود
+      if (S.showHighLow && globalCandles.length && typeof fmtPrice === 'function') {
+        let range = null;
+        try { range = priceChart.timeScale().getVisibleLogicalRange(); } catch (e) {}
+        const hl = visibleHighLow(globalCandles, range ? range.from : 0, range ? range.to : globalCandles.length - 1);
+        if (hl) mx = Math.max(mx, Math.ceil(('High ' + fmtPrice(hl.high.price)).length * 6.1) + 8,
+          Math.ceil(('Low ' + fmtPrice(hl.low.price)).length * 6.1) + 8);
+      }
       if (mx) {
         const all = axisChart ? charts.concat(axisChart) : charts;
         all.forEach(ch => { try { ch.applyOptions({ rightPriceScale: { minimumWidth: Math.ceil(mx) } }); } catch (e) {} });

@@ -31,6 +31,15 @@ function calcBB(closes, p, mult) {
   });
   return { mid, up, lo };
 }
+function calcDonchian(c, p) {   // کانال دونچین: سقف/کف دوره (شامل کندل جاری) و خط وسط (میانگین سقف و کف)
+  const up = new Array(c.length).fill(null), lo = new Array(c.length).fill(null), mid = new Array(c.length).fill(null);
+  for (let i = p - 1; i < c.length; i++) {
+    let hh = -Infinity, ll = Infinity;
+    for (let j = i - p + 1; j <= i; j++) { hh = Math.max(hh, c[j].high); ll = Math.min(ll, c[j].low); }
+    up[i] = hh; lo[i] = ll; mid[i] = (hh + ll) / 2;
+  }
+  return { up, lo, mid };
+}
 function calcVWAP(c, iv) {   // ریست روزانه (برای 1D ماهانه)
   let pv = 0, vv = 0, key = null;
   return c.map(x => {
@@ -232,4 +241,33 @@ function calcPricePrecision(price) {
   if (p >= 0.01) return 4;
   if (p >= 0.0001) return 6;
   return 8;
+}
+
+// ─── شمارش معکوس بسته‌شدن کندل جاری (مثل TradingView زیر برچسب قیمت) ────────
+// زمان‌ها epoch ثانیه‌اند (زمان بازشدن کندل از بایننس)؛ خروجی بین ۰ و طول تایم‌فریم می‌ماند
+function candleCountdown(lastTime, ivSec, nowSec) {
+  if (typeof lastTime !== 'number' || typeof ivSec !== 'number' || typeof nowSec !== 'number' ||
+      !isFinite(lastTime) || !isFinite(ivSec) || ivSec <= 0 || !isFinite(nowSec)) return null;
+  return Math.min(ivSec, Math.max(0, lastTime + ivSec - nowSec));
+}
+function fmtCountdown(sec) {
+  if (sec == null || !isFinite(sec)) return '—';
+  const s = Math.max(0, Math.floor(sec)), p = n => String(n).padStart(2, '0');
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  return (d ? d + 'd ' : '') + p(h) + ':' + p(m) + ':' + p(ss);
+}
+
+// ─── سقف و کف محدوده‌ی قابل مشاهده‌ی چارت (برچسب High/Low مثل TradingView) ──
+function visibleHighLow(candles, from, to) {
+  if (!Array.isArray(candles) || !candles.length) return null;
+  const a = Math.max(0, Math.floor(isFinite(from) ? from : 0));
+  const b = Math.min(candles.length - 1, Math.ceil(isFinite(to) ? to : candles.length - 1));
+  if (b < a) return null;
+  let hi = null, lo = null;
+  for (let i = a; i <= b; i++) {
+    const c = candles[i]; if (!c || !isFinite(c.high) || !isFinite(c.low)) continue;
+    if (!hi || c.high > hi.price) hi = { price: c.high, index: i };
+    if (!lo || c.low < lo.price) lo = { price: c.low, index: i };
+  }
+  return hi && lo ? { high: hi, low: lo } : null;
 }

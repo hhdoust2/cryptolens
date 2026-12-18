@@ -219,6 +219,9 @@ header.topbar {
 .alert-toast.show { display:block; }
 .tag { font-size:.68rem; padding:1px 6px; border-radius:4px; background:rgba(41,98,255,.18); color:#7aa2ff; }
 .axis-chip--cross { font-weight:700; z-index:3; }
+.axis-chip--last { font-weight:700; z-index:2; }
+.axis-chip--countdown { font-size:10px; z-index:2; box-shadow:inset 0 1px rgba(11,14,23,.45), inset 1px 0 rgba(255,255,255,.08); }
+.axis-chip--hl { font-size:10px; font-weight:700; letter-spacing:-.4px; z-index:1; }
 .axis-chip--selected { font-weight:700; z-index:2; box-shadow:inset 0 0 0 1px #fff, inset 0 -1px rgba(11,14,23,.35); }
 .ind-row.sub { padding-inline-start:26px; }
 .ind-err { color:var(--red); font-size:.74rem; margin:-4px 0 8px; direction:ltr; text-align:left; white-space:pre-wrap; }

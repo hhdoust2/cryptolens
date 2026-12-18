@@ -130,3 +130,42 @@ test('calcPricePrecision: دقت نمایش بر اساس بزرگی قیمت', 
   assert.equal(I.calcPricePrecision(0), 8);
   assert.equal(I.calcPricePrecision(NaN), 2);        // ورودی خراب: پیش‌فرض امن
 });
+
+test('Donchian: سقف/کف دوره و خط وسط', () => {
+  const c = [
+    { high: 10, low: 5, close: 8 }, { high: 12, low: 6, close: 9 },
+    { high: 11, low: 4, close: 7 }, { high: 13, low: 7, close: 12 },
+  ];
+  const d = I.calcDonchian(c, 3);
+  assert.equal(d.up[0], null); assert.equal(d.up[1], null);
+  near(d.up[2], 12); near(d.lo[2], 4); near(d.mid[2], 8);
+  near(d.up[3], 13); near(d.lo[3], 4); near(d.mid[3], 8.5);
+  const d1 = I.calcDonchian(c, 1);
+  near(d1.up[0], 10); near(d1.lo[0], 5); near(d1.mid[0], 7.5);
+});
+
+test('شمارش معکوس کندل: باقی‌مانده و قالب‌بندی', () => {
+  assert.equal(I.candleCountdown(1000, 3600, 1000), 3600);
+  assert.equal(I.candleCountdown(1000, 3600, 2800), 1800);
+  assert.equal(I.candleCountdown(1000, 3600, 4600), 0);
+  assert.equal(I.candleCountdown(1000, 3600, 5000), 0);      // کندل بسته شده و داده‌ی تازه نیامده
+  assert.equal(I.candleCountdown(1000, 3600, 900), 3600);    // اختلاف ساعت: از طول تایم‌فریم بیشتر نمی‌شود
+  assert.equal(I.candleCountdown(null, 3600, 1000), null);
+  assert.equal(I.fmtCountdown(754), '00:12:34');
+  assert.equal(I.fmtCountdown(3661), '01:01:01');
+  assert.equal(I.fmtCountdown(90061), '1d 01:01:01');
+  assert.equal(I.fmtCountdown(null), '—');
+});
+
+test('visibleHighLow: سقف و کف فقط از کندل‌های محدوده‌ی دید', () => {
+  const c = [
+    { high: 50, low: 40 }, { high: 30, low: 20 }, { high: 35, low: 25 }, { high: 99, low: 1 },
+  ];
+  const r = I.visibleHighLow(c, 1, 2);
+  assert.equal(r.high.price, 35); assert.equal(r.high.index, 2);
+  assert.equal(r.low.price, 20); assert.equal(r.low.index, 1);
+  const all = I.visibleHighLow(c, -5, 99);                    // محدوده بیرون از داده هم امن است
+  assert.equal(all.high.price, 99); assert.equal(all.low.price, 1);
+  assert.equal(I.visibleHighLow([], 0, 0), null);
+  assert.equal(I.visibleHighLow(c, 3, 1), null);
+});
