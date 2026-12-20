@@ -51,6 +51,7 @@ header.topbar {
   padding: 8px 10px 6px;
   display: flex; flex-direction: column; gap: 8px;
   flex-shrink: 0;
+  min-width: 0; max-width: 100%; overflow: hidden;
 }
 .tb-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand { display: none; font-weight: 700; color: #fff; font-size: .95rem; white-space: nowrap; }
@@ -70,15 +71,24 @@ header.topbar {
 #loadBtn { color: var(--text); }
 .ha-btn { font-weight: 800; font-size: .78rem; letter-spacing: .2px; color: var(--muted); }
 .ha-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tb-status { display: flex; justify-content: space-between; gap: 10px; font-size: .68rem; color: var(--muted); min-height: 14px; padding: 0 2px; }
+.tb-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .68rem; color: var(--muted); min-height: 14px; padding: 0 2px; min-width: 0; max-width: 100%; overflow: hidden; }
 #status { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.live-info { flex: none; display: inline-flex; align-items: center; gap: 5px; direction: ltr; font-variant-numeric: tabular-nums; color: var(--text); font-size: .72rem; }
+.live-info { flex: none; min-width: 0; display: inline-flex; align-items: center; gap: 5px; direction: ltr; font-variant-numeric: tabular-nums; color: var(--text); font-size: .72rem; white-space: nowrap; }
 .live-info b { font-weight: 700; }
 .live-info .up { color: var(--green); } .live-info .dn { color: var(--red); } .live-info .lt { color: var(--muted); }
-.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex: none; }
 .live-dot.on { background: var(--green); animation: livepulse 2s ease-in-out infinite; }
 @keyframes livepulse { 50% { opacity: .3; } }
-#drawHint { color: var(--yellow); white-space: nowrap; }
+/* راهنمای ابزار هرگز ردیف وضعیت را پهن‌تر از صفحه نمی‌کند: روی دسکتاپ با … بریده می‌شود */
+#drawHint { color: var(--yellow); white-space: nowrap; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#drawHint:empty { display: none; }
+@media (max-width: 899px) {
+  /* گوشی: راهنما در خط جدا زیر ردیف وضعیت می‌نشیند تا قیمت زنده و راست هدر بریده نشوند */
+  .tb-status { flex-wrap: wrap; row-gap: 2px; }
+  #status { flex: 1 1 0; }
+  .live-info { flex: 0 0 auto; }
+  #drawHint { flex: 1 1 100%; order: 3; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.5; }
+}
 
 /* ── نوار ابزار رسم: آیکونی، گروه‌بندی‌شده و قابل اسکرول افقی ── */
 .toolbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }

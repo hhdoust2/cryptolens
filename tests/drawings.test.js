@@ -229,3 +229,49 @@ test('deoverlapChips: همه‌ی برچسب‌ها به ترتیب قیمت م�
   assert.equal(out.find(c => c.kind === 'last').y, 198);
   for (let i = 1; i < out.length; i++) assert.ok(out[i].top >= out[i - 1].top + out[i - 1].h);
 });
+
+test('drawHintText موبایل: هر ۸ ابزار متن کوتاه دارد و از متن دسکتاپ کوتاه‌تر است', () => {
+  const tools = ['trend', 'hline', 'fib', 'ewi', 'ewc', 'long', 'short', 'range'];
+  for (const t of tools) {
+    const mobile = D.drawHintText(t, null, true);
+    const desktop = D.drawHintText(t, null, false);
+    assert.ok(mobile.length > 0, t);
+    assert.ok(mobile.length < desktop.length, `${t}: موبایل باید کوتاه‌تر باشد`);
+    assert.ok(mobile.length <= 30, `${t}: متن موبایل بیش از حد بلند است: ${mobile}`);
+  }
+  assert.equal(D.drawHintText('range', null, true), 'بازه قیمت: بکشید و رها کنید');
+  assert.equal(D.drawHintText('long', null, true), 'خرید: روی چارت بزنید');
+  assert.equal(D.drawHintText('range', null, false), 'بازه قیمت (تغییر، درصد، تعداد کندل): فشار دهید، بکشید و رها کنید (یا دو کلیک)');
+});
+
+test('drawHintText وسط رسم: شماره نقطه با نام کوتاه موبایل می‌آید', () => {
+  assert.equal(D.drawHintText('fib', 0, true), 'فیبوناچی: نقطه 1 از 2');
+  assert.equal(D.drawHintText('long', 1, true), 'خرید: نقطه 2 از 3');
+  assert.equal(D.drawHintText('fib', 0, false), 'فیبوناچی (شروع، پایان): نقطه 1 از 2');
+  assert.equal(D.drawHintText('unknown', null, true), '');
+});
+
+test('cursorHintText موبایل: راهنمای انتخاب و قفل کوتاه است', () => {
+  assert.equal(D.cursorHintText(true, false, false, true), 'بکشید تا جابجا شود');
+  assert.equal(D.cursorHintText(true, true, false, true), 'قفل است');
+  assert.equal(D.cursorHintText(false, false, true, true), 'چارت قفل است');
+  assert.equal(D.cursorHintText(false, false, false, true), '');
+  assert.equal(D.cursorHintText(true, false, false, false), 'بکشید تا جابجا شود؛ نقطه‌ها را هم می‌توان کشید');
+});
+
+test('isNarrowViewport: مرز ۹۰۰ پیکسل همان مرز چیدمان هدر است', () => {
+  assert.equal(D.isNarrowViewport(390), true);
+  assert.equal(D.isNarrowViewport(899), true);
+  assert.equal(D.isNarrowViewport(900), false);
+  assert.equal(D.isNarrowViewport(1440), false);
+});
+
+test('style.css: راهنمای موبایل خط جدا دارد و سرریز هدر قفل است', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
+  assert.match(css, /#drawHint \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/);
+  assert.match(css, /@media \(max-width: 899px\) \{[\s\S]*?#drawHint \{ flex: 1 1 100%; order: 3; white-space: normal;/);
+  assert.match(css, /\.tb-status \{[^}]*min-width: 0; max-width: 100%; overflow: hidden;/);
+  assert.match(css, /header\.topbar \{[\s\S]*?min-width: 0; max-width: 100%; overflow: hidden;/);
+  assert.match(css, /#drawHint:empty \{ display: none; \}/);
+});

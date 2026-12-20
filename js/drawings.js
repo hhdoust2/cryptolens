@@ -3,15 +3,37 @@
 // ═══════════ ابزارهای رسم (روند، افقی، فیبوناچی، الیوت) ═══════════
 const DR_KEY = 'ta_drawings_v1';
 const DRAW_DEFS = {
-  trend: { n: 2, hint: 'خط روند' },
-  hline: { n: 1, hint: 'خط افقی' },
-  fib:   { n: 2, hint: 'فیبوناچی (شروع، پایان)' },
-  ewi:   { n: 6, labels: ['0', '1', '2', '3', '4', '5'], hint: 'الیوت ۱-۵' },
-  ewc:   { n: 4, labels: ['0', 'A', 'B', 'C'], hint: 'الیوت ABC' },
-  long:  { n: 3, hint: 'پوزیشن خرید (ورود، هدف، حد ضرر)' },
-  short: { n: 3, hint: 'پوزیشن فروش (ورود، هدف، حد ضرر)' },
-  range: { n: 2, hint: 'بازه قیمت (تغییر، درصد، تعداد کندل)' }
+  trend: { n: 2, hint: 'خط روند', short: 'روند' },
+  hline: { n: 1, hint: 'خط افقی', short: 'افقی' },
+  fib:   { n: 2, hint: 'فیبوناچی (شروع، پایان)', short: 'فیبوناچی' },
+  ewi:   { n: 6, labels: ['0', '1', '2', '3', '4', '5'], hint: 'الیوت ۱-۵', short: 'الیوت ۱-۵' },
+  ewc:   { n: 4, labels: ['0', 'A', 'B', 'C'], hint: 'الیوت ABC', short: 'الیوت ABC' },
+  long:  { n: 3, hint: 'پوزیشن خرید (ورود، هدف، حد ضرر)', short: 'خرید' },
+  short: { n: 3, hint: 'پوزیشن فروش (ورود، هدف، حد ضرر)', short: 'فروش' },
+  range: { n: 2, hint: 'بازه قیمت (تغییر، درصد، تعداد کندل)', short: 'بازه قیمت' }
 };
+// راهنمای ابزار روی گوشی کوتاه‌تر است تا ردیف وضعیت از عرض صفحه بیرون نزند؛
+// مرز ۹۰۰ همان مرز چیدمان دسکتاپ هدر در style.css است.
+function isNarrowViewport(w) {
+  const width = w != null ? w : (typeof window !== 'undefined' ? window.innerWidth : 1024);
+  return width <= 899;
+}
+function drawHintText(tool, draftPts, narrow) {
+  const d = DRAW_DEFS[tool];
+  if (!d) return '';
+  const name = narrow ? (d.short || d.hint) : d.hint;
+  if (draftPts != null) return `${name}: نقطه ${draftPts + 1} از ${d.n}`;
+  if (narrow) return d.n === 2 ? `${name}: بکشید و رها کنید` : `${name}: روی چارت بزنید`;
+  return d.n === 2 ? `${d.hint}: فشار دهید، بکشید و رها کنید (یا دو کلیک)` : `${d.hint}: روی چارت کلیک کنید`;
+}
+function cursorHintText(hasSelected, locked, lockChart, narrow) {
+  if (hasSelected) {
+    if (locked || lockChart) return narrow ? 'قفل است' : 'قفل است — برای جابجایی قفل را باز کنید';
+    return narrow ? 'بکشید تا جابجا شود' : 'بکشید تا جابجا شود؛ نقطه‌ها را هم می‌توان کشید';
+  }
+  if (lockChart) return narrow ? 'چارت قفل است' : 'چارت و ابزارها قفل‌اند';
+  return '';
+}
 const FIB_COLORS = FIB_DEFAULT_COLORS;   // پیش‌فرض‌ها در core.js؛ رنگ هر سطح از تنظیمات کاربر می‌آید
 function fibColor(i) {
   const c = S.fibColors && S.fibColors[i];
@@ -113,10 +135,11 @@ function refreshToolbar() {
   if (dw) { dw.disabled = !!S.lockChart; dw.value = String(sd ? toWidth(sd.w, S.drawWidth) : S.drawWidth); }
   const mb = document.getElementById('magnetBtn'); if (mb) mb.disabled = !!S.lockChart;
   document.querySelectorAll('#toolbar [data-chart-tool]').forEach(b => { b.disabled = !!S.lockChart; });
-  if (drawTool === 'cursor') {
-    hint.textContent = sd ? ((sd.locked || S.lockChart) ? 'قفل است — برای جابجایی قفل را باز کنید' : 'بکشید تا جابجا شود؛ نقطه‌ها را هم می‌توان کشید')
-      : (S.lockChart ? 'چارت و ابزارها قفل‌اند' : '');
-  } else { const d = DRAW_DEFS[drawTool]; hint.textContent = draft ? `${d.hint}: نقطه ${draft.pts.length + 1} از ${d.n}` : (d.n === 2 ? `${d.hint}: فشار دهید، بکشید و رها کنید (یا دو کلیک)` : `${d.hint}: روی چارت کلیک کنید`); }
+  const narrow = isNarrowViewport();
+  hint.textContent = drawTool === 'cursor'
+    ? cursorHintText(!!sd, !!(sd && sd.locked), !!S.lockChart, narrow)
+    : drawHintText(drawTool, draft ? draft.pts.length : null, narrow);
+  hint.title = hint.textContent;
   done.style.display = !S.lockChart && draft && draft.pts.length >= 2 && DRAW_DEFS[draft.type].n > 2 ? '' : 'none';
 }
 function updateMagnetBtn() { const b = document.getElementById('magnetBtn'); if (b) b.classList.toggle('active', !!S.magnet); }
@@ -602,6 +625,8 @@ function initDrawings() {
     else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
   });
   refreshToolbar();
+  // با تغییر اندازه‌ی پنجره، متن راهنما بین حالت کوتاه موبایل و کامل دسکتاپ جابه‌جا می‌شود
+  if (typeof window !== 'undefined') window.addEventListener('resize', () => refreshToolbar());
   // شمارش معکوس هر ثانیه فقط متن خودش را عوض می‌کند (بدون بازسازی کل برچسب‌ها)
   setInterval(() => {
     if (!S.showCountdown || !globalCandles.length) return;
