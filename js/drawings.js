@@ -18,7 +18,8 @@ function fibColor(i) {
   return COLOR_RE.test(c || '') ? c : defaultFibColor(i);
 }
 let allDrawings = {}, drawSymbol = '', drawTool = 'cursor', draft = null, cursorPx = null;
-let selectedId = null, drawVersion = 0, dragging = null, lastDrawSig = '';
+let selectedId = null, hoverId = null, drawVersion = 0, dragging = null, lastDrawSig = '';
+let dragCreate = null, suppressClickUntil = 0;   // رسم با فشار-کشیدن-رهاکردن (مثل TradingView)
 
 function newDrawId() { return 'd' + Math.random().toString(36).slice(2, 9); }
 function sanitizeDrawings(raw) {
@@ -27,7 +28,7 @@ function sanitizeDrawings(raw) {
   Object.keys(raw).slice(0, 200).forEach(sym => {
     if (!SYMBOL_RE.test(sym) || !Array.isArray(raw[sym])) return;
     const list = raw[sym].slice(0, 100).filter(d => d && DRAW_DEFS[d.type] && Array.isArray(d.pts)).map(d => ({
-      id: newDrawId(), type: d.type, locked: d.locked === true,
+      id: newDrawId(), type: d.type, locked: d.locked === true, w: toWidth(d.w, 2),
       color: /^#[0-9a-fA-F]{6}$/.test(d.color) ? d.color : '#f59e0b',
       pts: d.pts.filter(p => p && isFinite(p.t) && isFinite(p.p)).slice(0, DRAW_DEFS[d.type].n).map(p => ({ t: +p.t, p: +p.p }))
     })).filter(d => d.pts.length >= (d.type === 'hline' ? 1 : (d.type === 'long' || d.type === 'short') ? 3 : 2));
@@ -84,12 +85,22 @@ function plotBottom() {
 }
 
 function setTool(t) { if (S.lockChart && t !== 'cursor') return; drawTool = t; draft = null; if (t !== 'cursor') selectedId = null; drawVersion++; refreshToolbar(); }
+// وقتی ابزار رسم فعال است، کشیدن روی چارت رسم می‌کند نه جابه‌جایی چارت (مثل TradingView)
+function syncChartPan() {
+  if (typeof priceChart === 'undefined' || !priceChart) return;
+  try {
+    if (S.lockChart) priceChart.applyOptions({ handleScroll: false, handleScale: false });
+    else if (drawTool !== 'cursor') priceChart.applyOptions({ handleScroll: false, handleScale: true });
+    else priceChart.applyOptions({ handleScroll: true, handleScale: true });
+  } catch (e) {}
+}
 function refreshToolbar() {
   document.querySelectorAll('#toolbar [data-tool]').forEach(b => {
     b.classList.toggle('active', b.dataset.tool === drawTool);
     b.disabled = !!S.lockChart && b.dataset.tool !== 'cursor';
   });
   const hint = document.getElementById('drawHint'), done = document.getElementById('drawDone');
+  syncChartPan();
   if (!hint) return;
   const sd = curDrawings().find(x => x.id === selectedId);
   const lb = document.getElementById('lockBtn');
@@ -98,12 +109,14 @@ function refreshToolbar() {
   if (lc) { lc.classList.toggle('active', !!S.lockChart); lc.setAttribute('aria-pressed', String(!!S.lockChart)); }
   if (li) { li.classList.toggle('active', !!S.lockIndicators); li.setAttribute('aria-pressed', String(!!S.lockIndicators)); }
   const dc = document.getElementById('drawColor'); if (dc) dc.disabled = !!S.lockChart;
+  const dw = document.getElementById('drawWidth');
+  if (dw) { dw.disabled = !!S.lockChart; dw.value = String(sd ? toWidth(sd.w, S.drawWidth) : S.drawWidth); }
   const mb = document.getElementById('magnetBtn'); if (mb) mb.disabled = !!S.lockChart;
   document.querySelectorAll('#toolbar [data-chart-tool]').forEach(b => { b.disabled = !!S.lockChart; });
   if (drawTool === 'cursor') {
     hint.textContent = sd ? ((sd.locked || S.lockChart) ? 'قفل است — برای جابجایی قفل را باز کنید' : 'بکشید تا جابجا شود؛ نقطه‌ها را هم می‌توان کشید')
       : (S.lockChart ? 'چارت و ابزارها قفل‌اند' : '');
-  } else { const d = DRAW_DEFS[drawTool]; hint.textContent = draft ? `${d.hint}: نقطه ${draft.pts.length + 1} از ${d.n}` : `${d.hint}: روی چارت کلیک کنید`; }
+  } else { const d = DRAW_DEFS[drawTool]; hint.textContent = draft ? `${d.hint}: نقطه ${draft.pts.length + 1} از ${d.n}` : (d.n === 2 ? `${d.hint}: فشار دهید، بکشید و رها کنید (یا دو کلیک)` : `${d.hint}: روی چارت کلیک کنید`); }
   done.style.display = !S.lockChart && draft && draft.pts.length >= 2 && DRAW_DEFS[draft.type].n > 2 ? '' : 'none';
 }
 function updateMagnetBtn() { const b = document.getElementById('magnetBtn'); if (b) b.classList.toggle('active', !!S.magnet); }
@@ -113,6 +126,14 @@ function onDrawColor(v) {
   S.drawColor = v; saveSettings();
   const d = curDrawings().find(x => x.id === selectedId);
   if (d) { d.color = v; saveDrawings(); }
+  drawVersion++;
+}
+function onDrawWidth(v) {
+  if (S.lockChart) return;
+  const w = toWidth(v, S.drawWidth);
+  S.drawWidth = w; saveSettings();
+  const d = curDrawings().find(x => x.id === selectedId);
+  if (d) { d.w = w; saveDrawings(); }
   drawVersion++;
 }
 function deleteSelected() {
@@ -129,7 +150,7 @@ function clearDrawings() {
 function finishDraft() {
   if (S.lockChart) { draft = null; refreshToolbar(); return; }
   if (!draft || draft.pts.length < DRAW_DEFS[draft.type].n) { draft = null; refreshToolbar(); return; }
-  const d = { id: newDrawId(), type: draft.type, color: S.drawColor, pts: draft.pts };
+  const d = { id: newDrawId(), type: draft.type, color: S.drawColor, w: S.drawWidth, pts: draft.pts };
   curDrawings().push(d); selectedId = d.id; draft = null; drawTool = 'cursor';
   saveDrawings(); drawVersion++; refreshToolbar();
 }
@@ -142,7 +163,7 @@ function distSeg(px, py, a, b) {
 }
 function fibY(d, l) { return candleSeries.priceToCoordinate(d.pts[1].p + (d.pts[0].p - d.pts[1].p) * l); }
 function hitTest(x, y) {
-  const R = 12, list = curDrawings();
+  const R = 16, list = curDrawings();
   for (let k = list.length - 1; k >= 0; k--) {
     const d = list[k], P = d.pts.map(ptToXY);
     if (P.some(q => !q)) continue;
@@ -162,10 +183,13 @@ function hitTest(x, y) {
 }
 function onChartClick(param) {
   if (!param || !param.point || !globalCandles.length) return;
+  if (Date.now() < suppressClickUntil) return;   // کلیکِ بعد از رهاکردنِ رسم کشیدنی نباید دوباره نقطه بگذارد
   if (param.time) placeCrosshair(param.time);   // کراس‌هیر (+) با کلیک/لمس روی کندل می‌نشیند
   if (S.lockChart || drawTool === 'cursor') { selectedId = hitTest(param.point.x, param.point.y); drawVersion++; refreshToolbar(); return; }
   const pt = snapPoint(param.point.x, param.point.y); if (!pt) return;
   if (!draft) draft = { type: drawTool, pts: [] };
+  const lastPt = draft.pts[draft.pts.length - 1];
+  if (lastPt && lastPt.t === pt.t && Math.abs(lastPt.p - pt.p) < 1e-12) return;   // همان نقطه‌ی فشار اول
   draft.pts.push(pt);
   if (draft.pts.length >= DRAW_DEFS[draft.type].n) finishDraft(); else { drawVersion++; refreshToolbar(); }
 }
@@ -179,21 +203,47 @@ function posStats(entry, target, stop, isLong) {
   if (!isFinite(tp) || !isFinite(sl) || sl === 0) return null;
   return { tpPct: tp, slPct: sl, rr: Math.abs(tp / sl) };
 }
-// بازه قیمت تریدینگ‌ویو: تغییر قیمت، درصد تغییر، تعداد کندل بین دو نقطه
+// بازه قیمت تریدینگ‌ویو: تغییر قیمت، درصد تغییر، تعداد کندل و حجم بین دو نقطه
+// تعداد کندل از شماره‌ی کندل‌ها حساب می‌شود (نه از اختلاف زمان)، تا گپ‌های زمانی شمارش را خراب نکنند
+function candleIndexOf(t) {
+  if (typeof globalCandles === 'undefined' || !globalCandles.length || !isFinite(t)) return -1;
+  const iv = IV_SEC[currentIv] || 1;
+  const i = Math.round((t - globalCandles[0].time) / iv);
+  return Math.max(0, Math.min(globalCandles.length - 1, i));
+}
 function rangeStats(p0, p1, ivSec) {
   if (!p0 || !p1 || ![p0.p, p1.p, p0.t, p1.t].every(v => typeof v === 'number' && isFinite(v)) || p0.p === 0 || !ivSec) return null;
   const diff = p1.p - p0.p;
-  const bars = Math.abs(Math.round((p1.t - p0.t) / ivSec)) + 1;
-  return { diff, pct: diff / p0.p * 100, bars };
+  let bars, vol = null;
+  const i0 = candleIndexOf(p0.t), i1 = candleIndexOf(p1.t);
+  if (i0 >= 0 && i1 >= 0) {
+    bars = Math.abs(i1 - i0) + 1;
+    vol = 0;
+    for (let i = Math.min(i0, i1); i <= Math.max(i0, i1); i++) vol += globalCandles[i].volume || 0;
+  } else bars = Math.abs(Math.round((p1.t - p0.t) / ivSec)) + 1;
+  return { diff, pct: diff / p0.p * 100, bars, vol, secs: (bars - 1) * ivSec };
+}
+function fmtRangeDur(secs) {
+  if (!isFinite(secs) || secs <= 0) return '';
+  const d = Math.floor(secs / 86400), h = Math.floor(secs % 86400 / 3600), m = Math.floor(secs % 3600 / 60);
+  if (d) return h ? `${d} روز و ${h} ساعت` : `${d} روز`;
+  if (h) return m ? `${h} ساعت و ${m} دقیقه` : `${h} ساعت`;
+  return `${m} دقیقه`;
+}
+function fmtVol(v) {
+  if (v == null || !isFinite(v)) return '';
+  return v.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 }
 function fmtPrice(p) { return p.toLocaleString('en-US', { maximumFractionDigits: lastPricePrecision }); }
 function svgLine(x1, y1, x2, y2, col, w, dash) { return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`; }
 function svgText(x, y, t, col, anchor) { return `<text x="${x}" y="${y}" fill="${col}" font-size="11" text-anchor="${anchor}" stroke="#0b0e17" stroke-width="3" paint-order="stroke">${t}</text>`; }
 function drawOne(d, P, W, sel) {
-  const c = d.color, sw = sel ? 2.6 : 1.6, locked = !!d.locked || S.lockChart;
-  // فقط رسمِ انتخاب‌شده و بدون قفل، رویداد می‌گیرد؛ بقیه کشیدنِ چارت را مختل نمی‌کنند
-  const canHit = drawTool === 'cursor' && !d.temp && sel && !locked;
-  const HS = 'fill="none" stroke="transparent" stroke-width="26" style="pointer-events:stroke;cursor:move;touch-action:none"';
+  const c = d.color, locked = !!d.locked || S.lockChart;
+  const baseW = toWidth(d.w, S.drawWidth), hot = sel || d.id === hoverId;
+  const sw = baseW + (sel ? 1 : hot ? 0.7 : 0);
+  // مثل TradingView: هر رسمِ بدون قفل مستقیم قابل گرفتن است؛ لازم نیست اول انتخاب شود
+  const canHit = drawTool === 'cursor' && !d.temp && !locked;
+  const HS = 'fill="none" stroke="transparent" stroke-width="34" style="pointer-events:stroke;cursor:move;touch-action:none"';
   const hl = (x1, y1, x2, y2) => canHit ? `<line class="dm" data-id="${d.id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${HS}/>` : '';
   let s = `<g opacity="${d.temp ? 0.7 : 1}">`;
   if (d.type === 'hline') {
@@ -201,15 +251,23 @@ function drawOne(d, P, W, sel) {
   } else if (P.length < 2) {
     s += `<circle cx="${P[0].x}" cy="${P[0].y}" r="4" fill="${c}"/>`;
   } else if (d.type === 'range') {
+    // مثل TradingView: کادر + خط مورب از نقطه‌ی شروع تا پایان + خط وسط + برچسب وسط کادر
     const x0 = Math.min(P[0].x, P[1].x), x1 = Math.max(P[0].x, P[1].x);
     const y0 = Math.min(P[0].y, P[1].y), y1 = Math.max(P[0].y, P[1].y);
-    s += `<rect x="${x0}" y="${y0}" width="${Math.max(1, x1 - x0)}" height="${Math.max(1, y1 - y0)}" fill="${c}" fill-opacity="0.12" stroke="${c}" stroke-width="${sw}"/>`;
     const st = rangeStats(d.pts[0], d.pts[1], IV_SEC[currentIv] || 1);
+    const dirCol = st && st.diff < 0 ? '#ef5350' : '#26a69a';
+    s += `<rect x="${x0}" y="${y0}" width="${Math.max(1, x1 - x0)}" height="${Math.max(1, y1 - y0)}" fill="${dirCol}" fill-opacity="0.10" stroke="${c}" stroke-width="${sw}"/>`;
+    s += svgLine(P[0].x, P[0].y, P[1].x, P[1].y, c, Math.max(1, sw - 0.4));
+    const yMid = (y0 + y1) / 2;
+    s += svgLine(x0, yMid, x1, yMid, c, 1, '4 3');
     if (st) {
-      const lbl = `${st.diff >= 0 ? '+' : ''}${fmtPrice(st.diff)} (${st.pct >= 0 ? '+' : ''}${st.pct.toFixed(2)}٪) · ${st.bars} کندل`;
-      const lx = (x0 + x1) / 2, ly = y0 + 16, lw = lbl.length * 6.4 + 8;
-      s += `<rect x="${lx - lw / 2}" y="${ly - 13}" width="${lw}" height="18" rx="4" fill="#0b0e17" fill-opacity="0.92" stroke="${c}"/>`;
-      s += `<text x="${lx}" y="${ly}" fill="${st.diff >= 0 ? '#26a69a' : '#ef5350'}" font-size="11" font-weight="700" text-anchor="middle">${lbl}</text>`;
+      const l1 = `${st.diff >= 0 ? '+' : ''}${fmtPrice(st.diff)} (${st.pct >= 0 ? '+' : ''}${st.pct.toFixed(2)}٪)`;
+      const dur = fmtRangeDur(st.secs);
+      const l2 = `${st.bars} کندل${st.vol != null ? ` · حجم ${fmtVol(st.vol)}` : ''}${dur ? ` · ${dur}` : ''}`;
+      const lx = (x0 + x1) / 2, ly = yMid, lw = Math.max(l1.length, l2.length) * 6.4 + 14, lh = 34;
+      s += `<rect x="${lx - lw / 2}" y="${ly - lh / 2}" width="${lw}" height="${lh}" rx="5" fill="#0b0e17" fill-opacity="0.94" stroke="${c}"/>`;
+      s += `<text x="${lx}" y="${ly - 3}" fill="${dirCol}" font-size="12" font-weight="700" text-anchor="middle">${l1}</text>`;
+      s += `<text x="${lx}" y="${ly + 12}" fill="#d1d4dc" font-size="10.5" text-anchor="middle">${l2}</text>`;
     }
     P.forEach(q => { s += `<circle cx="${q.x}" cy="${q.y}" r="4" fill="${c}"/>`; });
     if (canHit) {
@@ -254,7 +312,7 @@ function drawOne(d, P, W, sel) {
       if (y == null) return;
       ys.push(y);
       const col = fibColor(i);
-      s += svgLine(xl, y, W, y, col, sel ? 1.6 : 1) + svgText(W - 4, y - 3, `${l} (${fmtPrice(price)})`, col, 'end');
+      s += svgLine(xl, y, W, y, col, sw) + svgText(W - 4, y - 3, `${l} (${fmtPrice(price)})`, col, 'end');
     });
     if (canHit && ys.length) {   // کل ناحیه‌ی فیبو قابل گرفتن است
       const y0 = Math.min(...ys, P[0].y, P[1].y), y1 = Math.max(...ys, P[0].y, P[1].y);
@@ -270,12 +328,18 @@ function drawOne(d, P, W, sel) {
       s += `<circle cx="${q.x}" cy="${cy}" r="9" fill="#0b0e17" stroke="${c}" stroke-width="1.3"/><text x="${q.x}" y="${cy + 4}" fill="${c}" font-size="11" font-weight="700" text-anchor="middle">${labels[i] || ''}</text>`;
     });
   }
-  if (sel && !d.temp) {
-    if (locked) s += svgText(P[0].x + 8, P[0].y - 8, '🔒', c, 'start');
-    else if (drawTool === 'cursor') P.forEach((q, i) => {
-      s += `<circle cx="${q.x}" cy="${q.y}" r="7" fill="#fff" fill-opacity=".92" stroke="${c}" stroke-width="2" style="pointer-events:none"/>`;
-      s += `<circle class="dh" data-id="${d.id}" data-hi="${i}" cx="${q.x}" cy="${q.y}" r="22" fill="transparent" style="pointer-events:all;cursor:move;touch-action:none"/>`;
-    });
+  if (hot && !d.temp) {
+    if (locked) { if (sel) s += svgText(P[0].x + 8, P[0].y - 8, '🔒', c, 'start'); }
+    else if (drawTool === 'cursor') {
+      // دستگیره‌ها روی هاور هم دیده می‌شوند تا نقطه مستقیم گرفته شود؛ شعاع گرفتن برای لمس بزرگ است
+      const handles = d.type === 'range' && P.length >= 2
+        ? [{ x: P[0].x, y: P[0].y, i: 0 }, { x: P[1].x, y: P[1].y, i: 1 }, { x: P[0].x, y: P[1].y, i: 2 }, { x: P[1].x, y: P[0].y, i: 3 }]
+        : P.map((q, i) => ({ x: q.x, y: q.y, i }));
+      handles.forEach(h => {
+        s += `<circle cx="${h.x}" cy="${h.y}" r="${sel ? 7 : 6}" fill="#fff" fill-opacity=".92" stroke="${c}" stroke-width="2" style="pointer-events:none"/>`;
+        s += `<circle class="dh" data-id="${d.id}" data-hi="${h.i}" cx="${h.x}" cy="${h.y}" r="26" fill="transparent" style="pointer-events:all;cursor:move;touch-action:none"/>`;
+      });
+    }
   }
   return s + '</g>';
 }
@@ -284,7 +348,7 @@ function drawingsSVG(W) {
   if (draft) {
     const pts = draft.pts.slice();
     if (cursorPx) { const cp = xyToPt(cursorPx.x, cursorPx.y); if (cp) pts.push(cp); }
-    if (pts.length) list.push({ id: '_draft', type: draft.type, color: S.drawColor, pts: pts.slice(0, DRAW_DEFS[draft.type].n), temp: true });
+    if (pts.length) list.push({ id: '_draft', type: draft.type, color: S.drawColor, w: S.drawWidth, pts: pts.slice(0, DRAW_DEFS[draft.type].n), temp: true });
   }
   let out = '';
   list.forEach(d => { const P = d.pts.map(ptToXY); if (!P.some(q => !q)) out += drawOne(d, P, W, d.id === selectedId); });
@@ -454,7 +518,7 @@ function drawLoop() {
     if (priceChart && candleSeries && globalCandles.length) {
       const el = document.getElementById('chart-price'), r = priceChart.timeScale().getVisibleLogicalRange();
       const ref = globalCandles[globalCandles.length - 1].close;
-      const sig = [r && r.from, r && r.to, candleSeries.priceToCoordinate(ref), candleSeries.priceToCoordinate(ref * 1.05), el.clientWidth, el.clientHeight, drawVersion, drawTool, selectedId, typeof crossIdx === 'number' ? crossIdx : -1].join('|');
+      const sig = [r && r.from, r && r.to, candleSeries.priceToCoordinate(ref), candleSeries.priceToCoordinate(ref * 1.05), el.clientWidth, el.clientHeight, drawVersion, drawTool, selectedId, hoverId, typeof crossIdx === 'number' ? crossIdx : -1].join('|');
       if (sig !== lastDrawSig) {
         lastDrawSig = sig;
         const svg = document.getElementById('drawSvg'), W = plotRight();
@@ -470,15 +534,65 @@ function initDrawings() {
   loadDrawings();
   priceChart.subscribeClick(onChartClick);
   priceChart.subscribeCrosshairMove(p => { cursorPx = p.point || null; if (draft) drawVersion++; });
-  document.getElementById('drawSvg').addEventListener('pointerdown', e => {
+  const svgEl = document.getElementById('drawSvg');
+  svgEl.addEventListener('pointerdown', e => {
     const t = e.target; if (!t.closest) return;
     const h = t.closest('[data-hi]'), m = t.closest('.dm');
-    if (h) beginDrag(e, { id: h.getAttribute('data-id'), i: +h.getAttribute('data-hi') });
-    else if (m) {
+    if (h) {
+      const id = h.getAttribute('data-id');
+      selectedId = id; drawVersion++; refreshToolbar();
+      beginDrag(e, { id, i: +h.getAttribute('data-hi') });
+    } else if (m) {
       const id = m.getAttribute('data-id'), d = curDrawings().find(x => x.id === id); if (!d) return;
       selectedId = id; drawVersion++; refreshToolbar();
       beginDrag(e, { id, i: null, sx: e.clientX, sy: e.clientY, origXY: d.pts.map(ptToXY) });
     }
+  });
+  // هاور: رسم زیر موس/انگشت برجسته می‌شود و دستگیره‌هایش دیده می‌شوند
+  svgEl.addEventListener('pointerover', e => {
+    const t = e.target; if (!t.closest) return;
+    const m = t.closest('.dm, [data-hi]');
+    const id = m ? m.getAttribute('data-id') : null;
+    if (id !== hoverId) { hoverId = id; drawVersion++; }
+  });
+  svgEl.addEventListener('pointerleave', () => { if (hoverId) { hoverId = null; drawVersion++; } });
+  // رسم دونقطه‌ای با فشار-کشیدن-رهاکردن (مثل TradingView)؛ کلیک ساده همان دو کلیک قدیمی می‌ماند
+  document.getElementById('chart-price').addEventListener('pointerdown', e => {
+    if (S.lockChart || drawTool === 'cursor' || DRAW_DEFS[drawTool].n !== 2 || draft || !globalCandles.length) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const r = document.getElementById('chart-price').getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (x < 0 || y < 0 || x > plotRight() || y > plotBottom()) return;
+    const pt = snapPoint(x, y); if (!pt) return;
+    draft = { type: drawTool, pts: [pt] };
+    dragCreate = { sx: e.clientX, sy: e.clientY, moved: false };
+    drawVersion++; refreshToolbar();   // syncChartPan حرکت چارت را در حالت رسم بسته نگه می‌دارد
+    const mv = ev => {
+      if (!dragCreate) return;
+      if (Math.hypot(ev.clientX - dragCreate.sx, ev.clientY - dragCreate.sy) > 5) dragCreate.moved = true;
+      const rr = document.getElementById('chart-price').getBoundingClientRect();
+      cursorPx = { x: ev.clientX - rr.left, y: ev.clientY - rr.top };
+      drawVersion++;
+    };
+    const up = ev => {
+      window.removeEventListener('pointermove', mv);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      syncChartPan();
+      const dc = dragCreate; dragCreate = null;
+      if (!dc || !draft) return;
+      if (dc.moved) {
+        const rr = document.getElementById('chart-price').getBoundingClientRect();
+        const pt2 = snapPoint(ev.clientX - rr.left, ev.clientY - rr.top);
+        if (pt2) { draft.pts.push(pt2); suppressClickUntil = Date.now() + 400; finishDraft(); return; }
+      }
+      // کلیک ساده: نقطه‌ی اول ثبت شده؛ کلیک دوم رسم را کامل می‌کند
+      suppressClickUntil = Date.now() + 400;
+      drawVersion++; refreshToolbar();
+    };
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   });
   window.addEventListener('keydown', e => {
     const tag = (e.target.tagName || '').toLowerCase();
@@ -507,7 +621,14 @@ function onDragMove(e) {
   if (dragging.i != null) {
     const r = document.getElementById('chart-price').getBoundingClientRect();
     const pt = snapPoint(e.clientX - r.left, e.clientY - r.top);
-    if (pt) { d.pts[dragging.i] = pt; drawVersion++; }
+    if (pt) {
+      if (d.type === 'range' && dragging.i >= 2) {
+        // گوشه‌های ترکیبی کادر: زمان از یک نقطه و قیمت از نقطه‌ی دیگر
+        if (dragging.i === 2) { d.pts[0] = { t: pt.t, p: d.pts[0].p }; d.pts[1] = { t: d.pts[1].t, p: pt.p }; }
+        else { d.pts[1] = { t: pt.t, p: d.pts[1].p }; d.pts[0] = { t: d.pts[0].t, p: pt.p }; }
+      } else d.pts[dragging.i] = pt;
+      drawVersion++;
+    }
   } else {
     if (dragging.origXY.some(q => !q)) return;
     const dx = e.clientX - dragging.sx, dy = e.clientY - dragging.sy;

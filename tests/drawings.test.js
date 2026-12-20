@@ -70,6 +70,35 @@ test('rangeStats نزولی: تغییر و درصد منفی', () => {
   const s = D.rangeStats({ t: 0, p: 200 }, { t: 4 * 3600, p: 190 }, 3600);
   assert.equal(s.diff, -10); assert.equal(s.pct, -5); assert.equal(s.bars, 5);
 });
+test('rangeStats: تعداد کندل از شماره‌ی کندل‌ها و حجم بازه', () => {
+  D.$("globalCandles = Array.from({length: 20}, (_, i) => ({ time: i * 3600, volume: 10 })); currentIv = '1h';");
+  const s = D.rangeStats({ t: 2 * 3600, p: 100 }, { t: 5 * 3600, p: 90 }, 3600);
+  assert.equal(s.bars, 4); assert.equal(s.vol, 40); assert.equal(s.secs, 3 * 3600);
+  D.$("globalCandles = [];");
+});
+test('fmtRangeDur و fmtVol', () => {
+  assert.equal(D.fmtRangeDur(0), '');
+  assert.equal(D.fmtRangeDur(90000), '1 روز و 1 ساعت');
+  assert.equal(D.fmtVol(1234567), '1.23M');
+  assert.equal(D.fmtVol(null), '');
+});
+test('toWidth: ضخامت خط بین ۱ تا ۴ با نیم‌پیکسل', () => {
+  assert.equal(D.toWidth(9, 2), 4);
+  assert.equal(D.toWidth(0.2, 2), 1);
+  assert.equal(D.toWidth(2.4, 2), 2.5);
+  assert.equal(D.toWidth('x', 2), 2);
+});
+test('sanitizeSettings: ضخامت رسم و اندیکاتورها پاک‌سازی می‌شود', () => {
+  const o = D.sanitizeSettings({ drawWidth: 3, rsi: { w: 9 }, overlays: [{ type: 'bb', w: 4 }, { type: 'dc', w: 'x' }] });
+  assert.equal(o.drawWidth, 3);
+  assert.equal(o.rsi.w, 4);
+  assert.equal(o.overlays[0].w, 4);
+  assert.equal(o.overlays[1].w, 1.5);
+});
+test('sanitizeDrawings: ضخامت هر رسم نگه داشته می‌شود', () => {
+  const out = D.sanitizeDrawings({ BTCUSDT: [{ type: 'trend', color: '#f59e0b', w: 3, pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }] }] });
+  assert.equal(out.BTCUSDT[0].w, 3);
+});
 test('rangeStats ورودی نامعتبر: null', () => {
   assert.equal(D.rangeStats({ t: 0, p: 0 }, { t: 3600, p: 110 }, 3600), null);
   assert.equal(D.rangeStats(null, { t: 3600, p: 110 }, 3600), null);

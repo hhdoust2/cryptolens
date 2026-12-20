@@ -9,7 +9,7 @@ function onIndChange() {
 function addOv(type) {
   if (S.overlays.length >= 12) return msg('حداکثر ۱۲ اندیکاتور');
   const color = OV_COLORS[S.overlays.length % OV_COLORS.length];
-  S.overlays.push({ id: 'ov' + (++ovSeq), type, on: true, period: type === 'vwap' ? 1 : 20, mult: 2, jaw: 13, teeth: 8, lips: 5,
+  S.overlays.push({ id: 'ov' + (++ovSeq), type, on: true, period: type === 'vwap' ? 1 : 20, mult: 2, jaw: 13, teeth: 8, lips: 5, w: type === 'bb' ? 1 : 1.5,
     color, lineColors: defaultLineColors(type, color) });
   onIndChange();
 }
@@ -21,6 +21,7 @@ function updOv(id, prop, val) {
   else if (prop === 'mult') o.mult = toNum(val, o.mult, 0.1, 10);
   else if (prop === 'color' && COLOR_RE.test(val)) { o.color = val; o.lineColors = sanitizeLineColors(o.type, o.lineColors, val); o.lineColors[0] = val; }
   else if (prop === 'jaw' || prop === 'teeth' || prop === 'lips') o[prop] = toInt(val, o[prop], 2, 200);
+  else if (prop === 'w') o.w = toWidth(val, o.w);
   onIndChange();
 }
 function updOvLineColor(id, i, val) {
@@ -68,9 +69,13 @@ function colorFields(key, cfg, onchangeFor) {
   return (LINE_DEFS[key] || []).map(([label], i) =>
     `<label class="line-color"><input type="color" value="${lineColor(key, cfg, i)}" onchange="${onchangeFor(i)}" aria-label="رنگ ${label}"><span>${label}</span></label>`).join('');
 }
-function paneRow(key, title, fields, extra) {
+const WIDTH_OPTS = [1, 1.5, 2, 2.5, 3, 4];
+function widthSelect(cur, onchange) {
+  return `<label><span>ضخامت خط</span><select onchange="${onchange}">${WIDTH_OPTS.map(w => `<option value="${w}" ${+cur === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label>`;
+}
+function paneRow(key, title, fields, extra, noWidth) {
   return indCard(title, S[key].on, `updPane('${key}','on',this.checked)`,
-    (fields || '') + (extra || ''),
+    (fields || '') + (noWidth ? '' : widthSelect(S[key].w, `updPane('${key}','w',this.value)`)) + (extra || ''),
     colorFields(key, S[key], i => `updLineColor('${key}',${i},this.value)`));
 }
 function overlayRow(o) {
@@ -84,6 +89,7 @@ function overlayRow(o) {
     params = num('period', 'دوره', 'min="1" max="500"');
     if (o.type === 'bb') params += num('mult', 'ضریب', 'step="0.1" min="0.1" max="10"');
   }
+  params += widthSelect(o.w, `updOv('${o.id}','w',this.value)`);
   return indCard(OV_TYPES[o.type], o.on, `updOv('${o.id}','on',this.checked)`, params,
     colorFields(o.type, o, i => `updOvLineColor('${o.id}',${i},this.value)`),
     `<button class="ind-del" onclick="delOv('${o.id}')" title="حذف" aria-label="حذف ${OV_TYPES[o.type]}">🗑</button>`);
@@ -110,7 +116,7 @@ function renderPanel() {
         <button onclick="addOv('bb')">+ Bollinger</button><button onclick="addOv('dc')">+ Donchian</button><button onclick="addOv('vwap')">+ VWAP</button>
         <button onclick="addOv('alligator')">+ Alligator</button>
       </div>
-      ${paneRow('volume', 'Volume', '<span class="no-data">نمایش حجم زیر نمودار قیمت</span>')}
+      ${paneRow('volume', 'Volume', '<span class="no-data">نمایش حجم زیر نمودار قیمت</span>', '', true)}
     </div>
     <div class="ind-sec"><h4>پنل‌های جدا</h4>
       ${paneRow('rsi', 'RSI', fld('rsi', 'period', 'دوره', 'min="2" max="200"') + fld('rsi', 'ob', 'اشباع خرید', 'min="50" max="100"') + fld('rsi', 'os', 'اشباع فروش', 'min="0" max="50"'))}
@@ -145,6 +151,7 @@ function renderPanel() {
       <div class="ind-params-row ind-general-row">
         <label>تعداد کندل<select onchange="updSetting('limit',this.value)">${[300, 500, 1000].map(n => `<option value="${n}" ${S.limit === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label><input type="checkbox" ${S.magnet ? 'checked' : ''} onchange="updSetting('magnet',this.checked)">Magnet (چسبیدن به OHLC)</label>
+        <label>ضخامت پیش‌فرض رسم‌ها<select onchange="updSetting('drawWidth',this.value)">${WIDTH_OPTS.map(w => `<option value="${w}" ${+S.drawWidth === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label>
         <label>نوع کندل<select onchange="updSetting('chartType',this.value)"><option value="candles" ${S.chartType === 'candles' ? 'selected' : ''}>معمولی</option><option value="ha" ${S.chartType === 'ha' ? 'selected' : ''}>هیکن آشی</option></select></label>
         <label>ساعت کندل‌ها<select onchange="updSetting('tz',this.value)"><option value="local" ${S.tz === 'local' ? 'selected' : ''}>محلی (مثل TradingView)</option><option value="utc" ${S.tz === 'utc' ? 'selected' : ''}>UTC</option></select></label>
         <label>بروزرسانی خودکار قیمت<select onchange="updSetting('refresh',this.value)">${[[0, 'خاموش'], [15, 'هر ۱۵ ثانیه'], [30, 'هر ۳۰ ثانیه'], [60, 'هر ۱ دقیقه'], [300, 'هر ۵ دقیقه']].map(([v, t]) => `<option value="${v}" ${S.refresh === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>

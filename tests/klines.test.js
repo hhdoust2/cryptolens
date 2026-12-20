@@ -57,3 +57,15 @@ test('klines: خطای Binance به صورت success:false برمیگردد', as
   assert.equal(r.statusCode, 500);
   assert.equal(r.body.success, false);
 });
+
+test('klines: با خطای میزبان اول، میزبان جایگزین امتحان میشود (451 ورسل)', async () => {
+  const hosts = [];
+  const r = await call({ symbol: 'BTCUSDT', interval: '4h', limit: '1' }, async (url) => {
+    hosts.push(new URL(String(url)).host);
+    if (hosts.length === 1) return { ok: false, status: 451, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => [ROW] };
+  });
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.success, true);
+  assert.deepEqual(hosts, ['data-api.binance.vision', 'api.binance.com']);
+});

@@ -52,25 +52,25 @@ function renderOverlays(candles, times) {
   S.overlays.filter(o => o.on).forEach(o => {
     if (o.type === 'sma' || o.type === 'ema') {
       const v = o.type === 'sma' ? calcSMA(closes, o.period) : calcEMA(closes, o.period), color = lineColor(o.type, o, 0);
-      line(v, color);
+      line(v, color, o.w);
       overlayDefs.push({ label: `${OV_TYPES[o.type]} ${o.period} `, color, vals: v });
       axisOverlayDefs.push({ vals: v, color });
     } else if (o.type === 'bb') {
       const b = calcBB(closes, o.period, o.mult);
       const midC = lineColor('bb', o, 0), upC = lineColor('bb', o, 1), loC = lineColor('bb', o, 2);
-      line(b.up, upC, 1); line(b.lo, loC, 1); line(b.mid, midC, 1, 2);
+      line(b.up, upC, o.w); line(b.lo, loC, o.w); line(b.mid, midC, o.w, 2);
       overlayDefs.push({ label: `BB ${o.period},${o.mult} `, color: midC, vals: b.mid });
       axisOverlayDefs.push({ vals: b.up, color: upC }, { vals: b.mid, color: midC }, { vals: b.lo, color: loC });
     } else if (o.type === 'dc') {
       const d = calcDonchian(candles, o.period);
       const upC = lineColor('dc', o, 0), loC = lineColor('dc', o, 1), midC = lineColor('dc', o, 2);
-      line(d.up, upC, 1.5); line(d.lo, loC, 1.5); line(d.mid, midC, 1, 2);
+      line(d.up, upC, o.w); line(d.lo, loC, o.w); line(d.mid, midC, Math.max(1, o.w - 0.5), 2);
       overlayDefs.push({ label: `DC ${o.period} Upper `, color: upC, vals: d.up },
         { label: 'Lower ', color: loC, vals: d.lo }, { label: 'Basis ', color: midC, vals: d.mid });
       axisOverlayDefs.push({ vals: d.up, color: upC }, { vals: d.mid, color: midC }, { vals: d.lo, color: loC });
     } else if (o.type === 'vwap') {
       const v = calcVWAP(candles, currentIv), color = lineColor('vwap', o, 0);
-      line(v, color);
+      line(v, color, o.w);
       overlayDefs.push({ label: 'VWAP ', color, vals: v });
       axisOverlayDefs.push({ vals: v, color });
     } else if (o.type === 'alligator') {
@@ -84,7 +84,7 @@ function renderOverlays(candles, times) {
           data.push({ time: j < n ? times[j] : dt(lastT + (j - (n - 1)) * step), value: v[i] });
           if (j < n) shifted[j] = v[i];
         }
-        const sr = priceChart.addLineSeries({ color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+        const sr = priceChart.addLineSeries({ color, lineWidth: o.w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
         sr.setData(data); overlaySeries.push(sr);
         overlayDefs.push({ label: `${name} `, color, vals: shifted });
         axisOverlayDefs.push({ vals: shifted, color });
@@ -114,20 +114,20 @@ const EXTRA_DEFS = {
   stoch: {
     title: () => `Stoch (${S.stoch.k},${S.stoch.d},${S.stoch.smooth})`,
     build(ch) {
-      const k = ch.addLineSeries(withLevels({ color: lineColor('stoch', S.stoch, 0), lineWidth: 1.5, priceLineVisible: false }, () => [20, 80]));
-      const d = ch.addLineSeries({ color: lineColor('stoch', S.stoch, 1), lineWidth: 1.5, priceLineVisible: false });
+      const k = ch.addLineSeries(withLevels({ color: lineColor('stoch', S.stoch, 0), lineWidth: S.stoch.w, priceLineVisible: false }, () => [20, 80]));
+      const d = ch.addLineSeries({ color: lineColor('stoch', S.stoch, 1), lineWidth: S.stoch.w, priceLineVisible: false });
       [80, 20].forEach(p => k.createPriceLine({ price: p, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }));
       return { k, d };
     },
     compute: c => calcStoch(c, S.stoch.k, S.stoch.d, S.stoch.smooth),
-    fill(sr, data, t) { sr.k.applyOptions({ color: lineColor('stoch', S.stoch, 0) }); sr.d.applyOptions({ color: lineColor('stoch', S.stoch, 1) }); sr.k.setData(toSeries(t, data.k)); sr.d.setData(toSeries(t, data.d)); },
+    fill(sr, data, t) { sr.k.applyOptions({ color: lineColor('stoch', S.stoch, 0), lineWidth: S.stoch.w }); sr.d.applyOptions({ color: lineColor('stoch', S.stoch, 1), lineWidth: S.stoch.w }); sr.k.setData(toSeries(t, data.k)); sr.d.setData(toSeries(t, data.d)); },
     legend: (data, i) => `<span style="color:${lineColor('stoch', S.stoch, 0)}">%K ${fx(data.k[i])}</span> <span style="color:${lineColor('stoch', S.stoch, 1)}">%D ${fx(data.d[i])}</span>`
   },
   atr: {
     title: () => `ATR (${S.atr.period})`,
-    build(ch) { return { a: ch.addLineSeries({ color: lineColor('atr', S.atr, 0), lineWidth: 1.5, priceLineVisible: false }) }; },
+    build(ch) { return { a: ch.addLineSeries({ color: lineColor('atr', S.atr, 0), lineWidth: S.atr.w, priceLineVisible: false }) }; },
     compute: c => ({ a: calcATR(c, S.atr.period) }),
-    fill(sr, data, t) { sr.a.applyOptions({ color: lineColor('atr', S.atr, 0) }); sr.a.setData(toSeries(t, data.a)); },
+    fill(sr, data, t) { sr.a.applyOptions({ color: lineColor('atr', S.atr, 0), lineWidth: S.atr.w }); sr.a.setData(toSeries(t, data.a)); },
     legend: (data, i) => `<span style="color:${lineColor('atr', S.atr, 0)}">${fx(data.a[i])}</span>`
   }
 };
@@ -422,12 +422,12 @@ function renderAll(resetView, quiet) {   // quiet: بروزرسانی بی‌ص�
       } else { realPriceSeries.applyOptions({ priceLineVisible: false }); realPriceSeries.setData([]); }
     }
     if (!quiet) priceChart.priceScale('right').applyOptions({ autoScale: true });
-    rsiSeries.applyOptions({ color: lineColor('rsi', S.rsi, 0) });
+    rsiSeries.applyOptions({ color: lineColor('rsi', S.rsi, 0), lineWidth: S.rsi.w });
     rsiSeries.setData(toSeries(times, rsiArr));
     rsiOB.setData(times.map(t => ({ time: t, value: S.rsi.ob })));
     rsiOS.setData(times.map(t => ({ time: t, value: S.rsi.os })));
-    macdLineSeries.applyOptions({ color: lineColor('macd', S.macd, 0) });
-    macdSignalSeries.applyOptions({ color: lineColor('macd', S.macd, 1) });
+    macdLineSeries.applyOptions({ color: lineColor('macd', S.macd, 0), lineWidth: S.macd.w });
+    macdSignalSeries.applyOptions({ color: lineColor('macd', S.macd, 1), lineWidth: S.macd.w });
     macdLineSeries.setData(toSeries(times, ml));
     macdSignalSeries.setData(toSeries(times, sl));
     macdHistSeries.setData(times.map((t, i) => hl[i] != null ? { time: t, value: hl[i], color: lineColor('macd', S.macd, hl[i] >= 0 ? 2 : 3) } : { time: t }));
@@ -563,12 +563,12 @@ function resetLayout() {   // اندازه و ترتیب پنل‌ها به پی
   S.paneH = {}; S.paneOrder = []; chartMax = false; updateMaxBtn(); applyPaneOrder(); saveSettings(); resizeChartsNow(); drawVersion++;
   msg('↺ اندازه و ترتیب پنل‌ها بازنشانی شد');
 }
-const lineOpt = color => ({ color, lineWidth: 1.5, priceLineVisible: false });
+const lineOpt = (color, w) => ({ color, lineWidth: w || 1.5, priceLineVisible: false });
 EXTRA_DEFS.obv = {
   title: d => `OBV (SMA ${S.obv.sma})` + (d && d.cal ? ' · همتراز با TV' : d && d.lost ? ' · ⚠ همترازی منقضی' : ''),
   build(ch) {
-    return { o: ch.addLineSeries({ ...lineOpt(lineColor('obv', S.obv, 0)), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }),
-             s: ch.addLineSeries({ ...lineOpt(lineColor('obv', S.obv, 1)), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }) };
+    return { o: ch.addLineSeries({ ...lineOpt(lineColor('obv', S.obv, 0), S.obv.w), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }),
+             s: ch.addLineSeries({ ...lineOpt(lineColor('obv', S.obv, 1), S.obv.w), priceFormat: { type: 'custom', formatter: fxc, minMove: 1 } }) };
   },
   compute: c => {
     const key = obvKey(), a0 = S.obv.anchors[key];
@@ -576,21 +576,21 @@ EXTRA_DEFS.obv = {
     if (r.matched && r.anchor && (!a0 || r.anchor.t !== a0.t)) { S.obv.anchors[key] = r.anchor; saveSettings(); }
     return { o: r.values, s: calcSMA(r.values, S.obv.sma), cal: r.matched, lost: !!a0 && !r.matched };
   },
-  fill(sr, d, t) { sr.o.applyOptions({ color: lineColor('obv', S.obv, 0) }); sr.s.applyOptions({ color: lineColor('obv', S.obv, 1) }); sr.o.setData(toSeries(t, d.o)); sr.s.setData(toSeries(t, d.s)); },
+  fill(sr, d, t) { sr.o.applyOptions({ color: lineColor('obv', S.obv, 0), lineWidth: S.obv.w }); sr.s.applyOptions({ color: lineColor('obv', S.obv, 1), lineWidth: S.obv.w }); sr.o.setData(toSeries(t, d.o)); sr.s.setData(toSeries(t, d.s)); },
   legend: (d, i) => `<span style="color:${lineColor('obv', S.obv, 0)}">OBV ${fxc(d.o[i])}</span> <span style="color:${lineColor('obv', S.obv, 1)}">SMA ${fxc(d.s[i])}</span>`
 };
 EXTRA_DEFS.rsisma = {
   title: () => `RSI (${S.rsisma.period}) SMA (${S.rsisma.sma})`,
   build(ch) {
-    const r = ch.addLineSeries(withLevels(lineOpt(lineColor('rsisma', S.rsisma, 0)), () => [S.rsisma.lo, S.rsisma.hi]));
-    return { r, m: ch.addLineSeries(lineOpt(lineColor('rsisma', S.rsisma, 1))), lines: [] };
+    const r = ch.addLineSeries(withLevels(lineOpt(lineColor('rsisma', S.rsisma, 0), S.rsisma.w), () => [S.rsisma.lo, S.rsisma.hi]));
+    return { r, m: ch.addLineSeries(lineOpt(lineColor('rsisma', S.rsisma, 1), S.rsisma.w)), lines: [] };
   },
   compute: c => {
     const cl = c.map(x => x.close), r = cl.length > S.rsisma.period ? calcRSI(cl, S.rsisma.period) : cl.map(() => null);
     return { r, m: calcSMA(r, S.rsisma.sma) };
   },
   fill(sr, d, t) {
-    sr.r.applyOptions({ color: lineColor('rsisma', S.rsisma, 0) }); sr.m.applyOptions({ color: lineColor('rsisma', S.rsisma, 1) }); sr.r.setData(toSeries(t, d.r)); sr.m.setData(toSeries(t, d.m));
+    sr.r.applyOptions({ color: lineColor('rsisma', S.rsisma, 0), lineWidth: S.rsisma.w }); sr.m.applyOptions({ color: lineColor('rsisma', S.rsisma, 1), lineWidth: S.rsisma.w }); sr.r.setData(toSeries(t, d.r)); sr.m.setData(toSeries(t, d.m));
     // خطوط سطح (پیش‌فرض ۷۰ و ۴۰) همراه عدد روی محور، با تغییر تنظیمات دوباره ساخته میشوند
     sr.lines.forEach(l => { try { sr.r.removePriceLine(l); } catch (e) {} });
     sr.lines = [[S.rsisma.hi, '#ef5350'], [S.rsisma.lo, '#26a69a']].map(([price, color]) =>
@@ -601,66 +601,66 @@ EXTRA_DEFS.rsisma = {
 EXTRA_DEFS.cci = {
   title: () => `CCI (${S.cci.period})`,
   build(ch) {
-    const c = ch.addLineSeries(withLevels(lineOpt(lineColor('cci', S.cci, 0)), () => [100, -100]));
+    const c = ch.addLineSeries(withLevels(lineOpt(lineColor('cci', S.cci, 0), S.cci.w), () => [100, -100]));
     [[100, '#6b7280', true], [-100, '#6b7280', true], [0, '#374151', false]].forEach(([price, color, lbl]) =>
       c.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: lbl, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { c };
   },
   compute: cd => ({ c: calcCCI(cd, S.cci.period) }),
-  fill(sr, d, t) { sr.c.applyOptions({ color: lineColor('cci', S.cci, 0) }); sr.c.setData(toSeries(t, d.c)); },
+  fill(sr, d, t) { sr.c.applyOptions({ color: lineColor('cci', S.cci, 0), lineWidth: S.cci.w }); sr.c.setData(toSeries(t, d.c)); },
   legend: (d, i) => `<span style="color:${lineColor('cci', S.cci, 0)}">${fx(d.c[i])}</span>`
 };
 EXTRA_DEFS.wpr = {
   title: () => `%R (${S.wpr.period})`,
   build(ch) {
-    const w = ch.addLineSeries(withLevels(lineOpt(lineColor('wpr', S.wpr, 0)), () => [-20, -80]));
+    const w = ch.addLineSeries(withLevels(lineOpt(lineColor('wpr', S.wpr, 0), S.wpr.w), () => [-20, -80]));
     [[-20, '#ef5350'], [-80, '#26a69a']].forEach(([price, color]) =>
       w.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { w };
   },
   compute: cd => ({ w: calcWPR(cd, S.wpr.period) }),
-  fill(sr, d, t) { sr.w.applyOptions({ color: lineColor('wpr', S.wpr, 0) }); sr.w.setData(toSeries(t, d.w)); },
+  fill(sr, d, t) { sr.w.applyOptions({ color: lineColor('wpr', S.wpr, 0), lineWidth: S.wpr.w }); sr.w.setData(toSeries(t, d.w)); },
   legend: (d, i) => `<span style="color:${lineColor('wpr', S.wpr, 0)}">${fx(d.w[i])}</span>`
 };
 EXTRA_DEFS.mom = {
   title: () => `MOM (${S.mom.period})`,
   build(ch) {
-    const m = ch.addLineSeries(withLevels(lineOpt(lineColor('mom', S.mom, 0)), () => [0]));
+    const m = ch.addLineSeries(withLevels(lineOpt(lineColor('mom', S.mom, 0), S.mom.w), () => [0]));
     m.createPriceLine({ price: 0, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
     return { m };
   },
   compute: c => ({ m: calcMOM(c.map(x => x.close), S.mom.period) }),
-  fill(sr, d, t) { sr.m.applyOptions({ color: lineColor('mom', S.mom, 0) }); sr.m.setData(toSeries(t, d.m)); },
+  fill(sr, d, t) { sr.m.applyOptions({ color: lineColor('mom', S.mom, 0), lineWidth: S.mom.w }); sr.m.setData(toSeries(t, d.m)); },
   legend: (d, i) => `<span style="color:${lineColor('mom', S.mom, 0)}">${fx(d.m[i])}</span>`
 };
 EXTRA_DEFS.mfi = {
   title: () => `MFI (${S.mfi.period})`,
   build(ch) {
-    const f = ch.addLineSeries(withLevels(lineOpt(lineColor('mfi', S.mfi, 0)), () => [80, 20]));
+    const f = ch.addLineSeries(withLevels(lineOpt(lineColor('mfi', S.mfi, 0), S.mfi.w), () => [80, 20]));
     [[80, '#ef5350'], [20, '#26a69a']].forEach(([price, color]) =>
       f.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: axisLabelTextColor(color), title: '' }));
     return { f };
   },
   compute: c => ({ f: calcMFI(c, S.mfi.period) }),
-  fill(sr, d, t) { sr.f.applyOptions({ color: lineColor('mfi', S.mfi, 0) }); sr.f.setData(toSeries(t, d.f)); },
+  fill(sr, d, t) { sr.f.applyOptions({ color: lineColor('mfi', S.mfi, 0), lineWidth: S.mfi.w }); sr.f.setData(toSeries(t, d.f)); },
   legend: (d, i) => `<span style="color:${lineColor('mfi', S.mfi, 0)}">${fx(d.f[i])}</span>`
 };
 EXTRA_DEFS.roc = {
   title: () => `ROC (${S.roc.period})`,
-  build(ch) { const r = ch.addLineSeries(withLevels(lineOpt(lineColor('roc', S.roc, 0)), () => [0])); r.createPriceLine({ price: 0, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }); return { r }; },
+  build(ch) { const r = ch.addLineSeries(withLevels(lineOpt(lineColor('roc', S.roc, 0), S.roc.w), () => [0])); r.createPriceLine({ price: 0, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false }); return { r }; },
   compute: c => ({ r: calcROC(c.map(x => x.close), S.roc.period) }),
-  fill(sr, d, t) { sr.r.applyOptions({ color: lineColor('roc', S.roc, 0) }); sr.r.setData(toSeries(t, d.r)); },
+  fill(sr, d, t) { sr.r.applyOptions({ color: lineColor('roc', S.roc, 0), lineWidth: S.roc.w }); sr.r.setData(toSeries(t, d.r)); },
   legend: (d, i) => `<span style="color:${lineColor('roc', S.roc, 0)}">${fx(d.r[i])}%</span>`
 };
 EXTRA_DEFS.adx = {
   title: () => `ADX (${S.adx.period})`,
   build(ch) {
-    const a = ch.addLineSeries(withLevels({ ...lineOpt(lineColor('adx', S.adx, 0)), lineWidth: 2 }, () => [25]));
+    const a = ch.addLineSeries(withLevels(lineOpt(lineColor('adx', S.adx, 0), S.adx.w), () => [25]));
     a.createPriceLine({ price: 25, color: '#6b7280', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    return { a, p: ch.addLineSeries(lineOpt(lineColor('adx', S.adx, 1))), m: ch.addLineSeries(lineOpt(lineColor('adx', S.adx, 2))) };
+    return { a, p: ch.addLineSeries(lineOpt(lineColor('adx', S.adx, 1), S.adx.w)), m: ch.addLineSeries(lineOpt(lineColor('adx', S.adx, 2), S.adx.w)) };
   },
   compute: c => { const r = calcADX(c, S.adx.period); return { a: r.adx, p: r.pdi, m: r.mdi }; },
-  fill(sr, d, t) { sr.a.applyOptions({ color: lineColor('adx', S.adx, 0) }); sr.p.applyOptions({ color: lineColor('adx', S.adx, 1) }); sr.m.applyOptions({ color: lineColor('adx', S.adx, 2) }); sr.a.setData(toSeries(t, d.a)); sr.p.setData(toSeries(t, d.p)); sr.m.setData(toSeries(t, d.m)); },
+  fill(sr, d, t) { sr.a.applyOptions({ color: lineColor('adx', S.adx, 0), lineWidth: S.adx.w }); sr.p.applyOptions({ color: lineColor('adx', S.adx, 1), lineWidth: S.adx.w }); sr.m.applyOptions({ color: lineColor('adx', S.adx, 2), lineWidth: S.adx.w }); sr.a.setData(toSeries(t, d.a)); sr.p.setData(toSeries(t, d.p)); sr.m.setData(toSeries(t, d.m)); },
   legend: (d, i) => `<span style="color:${lineColor('adx', S.adx, 0)}">ADX ${fx(d.a[i])}</span> <span style="color:${lineColor('adx', S.adx, 1)}">+DI ${fx(d.p[i])}</span> <span style="color:${lineColor('adx', S.adx, 2)}">−DI ${fx(d.m[i])}</span>`
 };
 

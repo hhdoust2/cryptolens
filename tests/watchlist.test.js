@@ -44,10 +44,10 @@ test('sanitizeSettings: تنظیمات سایدبار', () => {
   assert.deepEqual(Array.from(X.sanitizeSettings({}).watchlist.hidden), []);
 });
 
-test('سایدبار نصف‌شده: هر ردیف یک ارز و عرض ۱۴۰ پیکسل', () => {
+test('سایدبار: هر ردیف یک ارز و عرض ۱۷۲ پیکسل', () => {
   const fs = require('fs'), path = require('path');
   const css = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
-  assert.match(css, /\.wl-aside \{[^}]*flex:0 0 140px/);
+  assert.match(css, /\.wl-aside \{[^}]*flex:0 0 172px/);
   assert.match(css, /\.wl-list \{[^}]*display:flex; flex-direction:column/);
   assert.match(css, /\.wl-row \{[^}]*flex-direction:row/);
   assert.match(css, /\.wl-row \{[^}]*gap:8px/);

@@ -112,24 +112,24 @@ let ovSeq = 0;
 
 function defaultSettings() {
   return {
-    v: 2, symbol: 'BTCUSDT', iv: '4h', limit: 500, paneH: {}, lockChart: false, lockIndicators: false, magnet: true, drawColor: '#f59e0b',
+    v: 2, symbol: 'BTCUSDT', iv: '4h', limit: 500, paneH: {}, lockChart: false, lockIndicators: false, magnet: true, drawColor: '#f59e0b', drawWidth: 2,
     fibLevels: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618],
     fibColors: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(defaultFibColor),
     showCountdown: true, showHighLow: true, haRealPrice: true,
-    overlays: [], volume: { on: false, lineColors: defaultLineColors('volume') },
-    rsi:   { on: true, period: 14, ob: 70, os: 30, lineColors: defaultLineColors('rsi') },
-    macd:  { on: true, fast: 12, slow: 26, sig: 9, lineColors: defaultLineColors('macd') },
-    stoch: { on: false, k: 14, d: 3, smooth: 3, lineColors: defaultLineColors('stoch') },
-    atr:   { on: false, period: 14, lineColors: defaultLineColors('atr') },
-    obv:   { on: false, sma: 20, anchors: {}, lineColors: defaultLineColors('obv') },
-    rsisma: { on: false, period: 14, sma: 9, hi: 70, lo: 40, lineColors: defaultLineColors('rsisma') },
+    overlays: [], volume: { on: false, w: 1.5, lineColors: defaultLineColors('volume') },
+    rsi:   { on: true, period: 14, ob: 70, os: 30, w: 1.5, lineColors: defaultLineColors('rsi') },
+    macd:  { on: true, fast: 12, slow: 26, sig: 9, w: 1.5, lineColors: defaultLineColors('macd') },
+    stoch: { on: false, k: 14, d: 3, smooth: 3, w: 1.5, lineColors: defaultLineColors('stoch') },
+    atr:   { on: false, period: 14, w: 1.5, lineColors: defaultLineColors('atr') },
+    obv:   { on: false, sma: 20, anchors: {}, w: 1.5, lineColors: defaultLineColors('obv') },
+    rsisma: { on: false, period: 14, sma: 9, hi: 70, lo: 40, w: 1.5, lineColors: defaultLineColors('rsisma') },
     tz: 'local', refresh: 60, chartType: 'candles',
-    roc:   { on: false, period: 9, lineColors: defaultLineColors('roc') },
-    adx:   { on: false, period: 14, lineColors: defaultLineColors('adx') },
-    cci:   { on: false, period: 20, lineColors: defaultLineColors('cci') },
-    wpr:   { on: false, period: 14, lineColors: defaultLineColors('wpr') },
-    mom:   { on: false, period: 10, lineColors: defaultLineColors('mom') },
-    mfi:   { on: false, period: 14, lineColors: defaultLineColors('mfi') },
+    roc:   { on: false, period: 9, w: 1.5, lineColors: defaultLineColors('roc') },
+    adx:   { on: false, period: 14, w: 2, lineColors: defaultLineColors('adx') },
+    cci:   { on: false, period: 20, w: 1.5, lineColors: defaultLineColors('cci') },
+    wpr:   { on: false, period: 14, w: 1.5, lineColors: defaultLineColors('wpr') },
+    mom:   { on: false, period: 10, w: 1.5, lineColors: defaultLineColors('mom') },
+    mfi:   { on: false, period: 14, w: 1.5, lineColors: defaultLineColors('mfi') },
     paneOrder: [],
     watchlist: { open: false, pinned: false, sort: 'default', hidden: [] },
     customIndicators: []
@@ -140,6 +140,8 @@ let S = defaultSettings();
 function toNum(v, def, min, max) { v = parseFloat(v); return isFinite(v) ? Math.min(max, Math.max(min, v)) : def; }
 function toInt(v, def, min, max) { return Math.round(toNum(v, def, min, max)); }
 function toBool(v, def) { return typeof v === 'boolean' ? v : def; }
+// ضخامت خط مجاز: ۱ تا ۴ (نیم‌پیکسل هم مجاز است تا پیش‌فرض ۱٫۵ قدیمی حفظ شود)
+function toWidth(v, def) { const n = parseFloat(v); return isFinite(n) ? Math.min(4, Math.max(1, Math.round(n * 2) / 2)) : def; }
 
 // هر ورودی بیرونی (localStorage یا فایل پشتیبان) قبل از استفاده اینجا پاک‌سازی میشه
 function sanitizeSettings(raw, imported) {
@@ -158,6 +160,7 @@ function sanitizeSettings(raw, imported) {
   o.lockChart = toBool(raw.lockChart, toBool(raw.lockAll, false));
   o.lockIndicators = toBool(raw.lockIndicators, toBool(raw.lockAll, false));
   if (/^#[0-9a-fA-F]{6}$/.test(raw.drawColor)) o.drawColor = raw.drawColor;
+  o.drawWidth = toWidth(raw.drawWidth, 2);   // ضخامت پیش‌فرض رسم‌های تازه
   if (Array.isArray(raw.fibLevels)) {
     const f = raw.fibLevels.map(parseFloat).filter(x => isFinite(x) && x >= -10 && x <= 20).slice(0, 15);
     if (f.length) o.fibLevels = f;
@@ -175,43 +178,43 @@ function sanitizeSettings(raw, imported) {
         id: 'ov' + (++ovSeq), type: x.type, on: toBool(x.on, true),
         period: toInt(x.period, 20, 1, 500), mult: toNum(x.mult, 2, 0.1, 10),
         jaw: toInt(x.jaw, 13, 2, 200), teeth: toInt(x.teeth, 8, 2, 200), lips: toInt(x.lips, 5, 2, 200),
-        color: lineColors[0], lineColors,
+        color: lineColors[0], lineColors, w: toWidth(x.w, x.type === 'bb' ? 1 : 1.5),
       };
     });
   }
-  o.volume = { on: toBool(raw.volume && raw.volume.on, false),
+  o.volume = { on: toBool(raw.volume && raw.volume.on, false), w: toWidth(raw.volume && raw.volume.w, 1.5),
     lineColors: sanitizeLineColors('volume', raw.volume && raw.volume.lineColors) };
   const r = raw.rsi || {};
-  o.rsi = { on: toBool(r.on, true), period: toInt(r.period, 14, 2, 200), ob: toNum(r.ob, 70, 50, 100), os: toNum(r.os, 30, 0, 50), lineColors: sanitizeLineColors('rsi', r.lineColors) };
+  o.rsi = { on: toBool(r.on, true), period: toInt(r.period, 14, 2, 200), ob: toNum(r.ob, 70, 50, 100), os: toNum(r.os, 30, 0, 50), w: toWidth(r.w, 1.5), lineColors: sanitizeLineColors('rsi', r.lineColors) };
   if (o.rsi.os >= o.rsi.ob) { o.rsi.ob = 70; o.rsi.os = 30; }
   const m = raw.macd || {};
-  o.macd = { on: toBool(m.on, true), fast: toInt(m.fast, 12, 2, 200), slow: toInt(m.slow, 26, 3, 400), sig: toInt(m.sig, 9, 1, 200), lineColors: sanitizeLineColors('macd', m.lineColors) };
+  o.macd = { on: toBool(m.on, true), fast: toInt(m.fast, 12, 2, 200), slow: toInt(m.slow, 26, 3, 400), sig: toInt(m.sig, 9, 1, 200), w: toWidth(m.w, 1.5), lineColors: sanitizeLineColors('macd', m.lineColors) };
   if (o.macd.fast >= o.macd.slow) { o.macd.fast = 12; o.macd.slow = 26; }
   const s = raw.stoch || {};
-  o.stoch = { on: toBool(s.on, false), k: toInt(s.k, 14, 2, 200), d: toInt(s.d, 3, 1, 50), smooth: toInt(s.smooth, 3, 1, 50), lineColors: sanitizeLineColors('stoch', s.lineColors) };
+  o.stoch = { on: toBool(s.on, false), k: toInt(s.k, 14, 2, 200), d: toInt(s.d, 3, 1, 50), smooth: toInt(s.smooth, 3, 1, 50), w: toWidth(s.w, 1.5), lineColors: sanitizeLineColors('stoch', s.lineColors) };
   const a = raw.atr || {};
-  o.atr = { on: toBool(a.on, false), period: toInt(a.period, 14, 2, 200), lineColors: sanitizeLineColors('atr', a.lineColors) };
+  o.atr = { on: toBool(a.on, false), period: toInt(a.period, 14, 2, 200), w: toWidth(a.w, 1.5), lineColors: sanitizeLineColors('atr', a.lineColors) };
   const ob = raw.obv || {}, ro = raw.roc || {}, ad = raw.adx || {};
-  o.obv = { on: toBool(ob.on, false), sma: toInt(ob.sma, 20, 1, 500), anchors: {}, lineColors: sanitizeLineColors('obv', ob.lineColors) };
+  o.obv = { on: toBool(ob.on, false), sma: toInt(ob.sma, 20, 1, 500), anchors: {}, w: toWidth(ob.w, 1.5), lineColors: sanitizeLineColors('obv', ob.lineColors) };
   if (ob.anchors && typeof ob.anchors === 'object') Object.keys(ob.anchors).slice(0, 60).forEach(k => {
     const a = ob.anchors[k];
     if (ANCHOR_KEY_RE.test(k) && a && isFinite(a.t) && isFinite(a.v)) o.obv.anchors[k] = { t: +a.t, v: +a.v };
   });
   const mo = raw.mom || {}, mf = raw.mfi || {};
-  o.mom = { on: toBool(mo.on, false), period: toInt(mo.period, 10, 1, 500), lineColors: sanitizeLineColors('mom', mo.lineColors) };
-  o.mfi = { on: toBool(mf.on, false), period: toInt(mf.period, 14, 2, 300), lineColors: sanitizeLineColors('mfi', mf.lineColors) };
+  o.mom = { on: toBool(mo.on, false), period: toInt(mo.period, 10, 1, 500), w: toWidth(mo.w, 1.5), lineColors: sanitizeLineColors('mom', mo.lineColors) };
+  o.mfi = { on: toBool(mf.on, false), period: toInt(mf.period, 14, 2, 300), w: toWidth(mf.w, 1.5), lineColors: sanitizeLineColors('mfi', mf.lineColors) };
   const cc = raw.cci || {}, wp = raw.wpr || {};
-  o.cci = { on: toBool(cc.on, false), period: toInt(cc.period, 20, 2, 300), lineColors: sanitizeLineColors('cci', cc.lineColors) };
-  o.wpr = { on: toBool(wp.on, false), period: toInt(wp.period, 14, 2, 300), lineColors: sanitizeLineColors('wpr', wp.lineColors) };
+  o.cci = { on: toBool(cc.on, false), period: toInt(cc.period, 20, 2, 300), w: toWidth(cc.w, 1.5), lineColors: sanitizeLineColors('cci', cc.lineColors) };
+  o.wpr = { on: toBool(wp.on, false), period: toInt(wp.period, 14, 2, 300), w: toWidth(wp.w, 1.5), lineColors: sanitizeLineColors('wpr', wp.lineColors) };
   o.paneOrder = Array.isArray(raw.paneOrder) ? [...new Set(raw.paneOrder.filter(k => typeof k === 'string' && /^\w{1,40}$/.test(k) && k !== '__proto__'))].slice(0, 40) : [];
   const rs = raw.rsisma || {};
-  o.rsisma = { on: toBool(rs.on, false), period: toInt(rs.period, 14, 2, 200), sma: toInt(rs.sma, 9, 1, 500), hi: toNum(rs.hi, 70, 1, 100), lo: toNum(rs.lo, 40, 0, 99), lineColors: sanitizeLineColors('rsisma', rs.lineColors) };
+  o.rsisma = { on: toBool(rs.on, false), period: toInt(rs.period, 14, 2, 200), sma: toInt(rs.sma, 9, 1, 500), hi: toNum(rs.hi, 70, 1, 100), lo: toNum(rs.lo, 40, 0, 99), w: toWidth(rs.w, 1.5), lineColors: sanitizeLineColors('rsisma', rs.lineColors) };
   if (o.rsisma.lo >= o.rsisma.hi) { o.rsisma.hi = 70; o.rsisma.lo = 40; }
   o.tz = raw.tz === 'utc' ? 'utc' : 'local';
   o.chartType = raw.chartType === 'ha' ? 'ha' : 'candles';
   o.refresh = [0, 15, 30, 60, 300].includes(+raw.refresh) ? +raw.refresh : 60;   // ثانیه؛ 0 = خاموش
-  o.roc = { on: toBool(ro.on, false), period: toInt(ro.period, 9, 1, 500), lineColors: sanitizeLineColors('roc', ro.lineColors) };
-  o.adx = { on: toBool(ad.on, false), period: toInt(ad.period, 14, 2, 100), lineColors: sanitizeLineColors('adx', ad.lineColors) };
+  o.roc = { on: toBool(ro.on, false), period: toInt(ro.period, 9, 1, 500), w: toWidth(ro.w, 1.5), lineColors: sanitizeLineColors('roc', ro.lineColors) };
+  o.adx = { on: toBool(ad.on, false), period: toInt(ad.period, 14, 2, 100), w: toWidth(ad.w, 2), lineColors: sanitizeLineColors('adx', ad.lineColors) };
   o.customIndicators = sanitizeScripts(raw.customIndicators, imported);
   const wl = raw.watchlist || {};
   o.watchlist = { open: toBool(wl.open, false), pinned: toBool(wl.pinned, false), sort: ['default', 'change', 'volume'].includes(wl.sort) ? wl.sort : 'default',
@@ -228,6 +231,7 @@ function applySettingsToUI() {
   document.getElementById('symbolInput').value = S.symbol;
   setIv(S.iv);
   const dc = document.getElementById('drawColor'); if (dc) dc.value = S.drawColor;
+  const dw = document.getElementById('drawWidth'); if (dw) dw.value = String(S.drawWidth);
   updateHaBtn();
   updateMagnetBtn();
 }
@@ -289,7 +293,7 @@ function restoreFromFile(inp) {
 }
 function resetSettings() {
   if (!confirm('تنظیمات اندیکاتورهای آماده به پیش‌فرض برگردد؟ (اسکریپت‌ها، رسم‌ها و ارزهای ذخیره‌شده حفظ می‌شوند)')) return;
-  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, fibLevels: S.fibLevels, fibColors: S.fibColors, showCountdown: S.showCountdown, showHighLow: S.showHighLow, haRealPrice: S.haRealPrice, paneH: S.paneH, lockChart: S.lockChart, lockIndicators: S.lockIndicators, customIndicators: S.customIndicators };
+  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, drawWidth: S.drawWidth, fibLevels: S.fibLevels, fibColors: S.fibColors, showCountdown: S.showCountdown, showHighLow: S.showHighLow, haRealPrice: S.haRealPrice, paneH: S.paneH, lockChart: S.lockChart, lockIndicators: S.lockIndicators, customIndicators: S.customIndicators };
   S = sanitizeSettings(Object.assign(defaultSettings(), keep));
   saveSettings(); applyIndicatorVisibility(); if (typeof refreshToolbar === 'function') refreshToolbar();
   if (lastCandles.length) renderAll(false);
