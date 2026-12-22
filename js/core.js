@@ -5,7 +5,7 @@
 let currentIv = '4h';
 
 // ─── لیست ارزها (۱۰ ارز برتر + ذخیره‌شده‌های کاربر با localStorage) ──────────
-const TOP_COINS = ['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','CRVUSDT','ADAUSDT','XLMUSDT','DOGEUSDT','NEARUSDT','XRPUSDT','GRAMUSDT','SUIUSDT','PEPEUSDT',];
+const TOP_COINS = ['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','NEARUSDT','XRPUSDT','GRAMUSDT','SUIUSDT','CRVUSDT','ADAUSDT','XLMUSDT','DOGEUSDT','PEPEUSDT',];
 
 function getSavedSymbols() {
   try { return JSON.parse(localStorage.getItem('savedSymbols') || '[]'); }
