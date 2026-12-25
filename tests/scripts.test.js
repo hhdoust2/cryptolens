@@ -54,3 +54,49 @@ test('sanitizeSettings: لنگر OBV و RSI+SMA', () => {
   assert.equal(o.obv.anchors['BTCUSDT|4h'].v, 7);
   assert.equal(o.rsisma.on, true); assert.equal(o.rsisma.period, 2);   // کمینه‌ی دوره
 });
+
+test('بک‌تست closeExec: ورود/خروج روی همان کندل سیگنال با قیمت کلوزش', () => {
+  const c = cds([100, 100, 110, 120, 132, 132]);
+  const r = X.backtest({ sig: { longEntry: sig(6, [1]), longExit: sig(6, [3]) }, sl: 0, tp: 0, fee: 0 }, c, { closeExec: true });
+  assert.equal(r.trades.length, 1);
+  assert.equal(r.trades[0].entryIdx, 1); assert.equal(r.trades[0].exitIdx, 3);
+  assert.equal(r.trades[0].entry, 100); assert.equal(r.trades[0].exit, 120);
+  assert.ok(Math.abs(r.stats.totalRet - 20) < 1e-9);
+  assert.equal(r.markers[0].time, c[1].time);   // نشان ورود روی کندل سیگنال
+});
+test('بک‌تست closeExec: برگشت مستقیم (خروج و ورود مخالف در یک کلوز) و حد ضرر همان کندل ورود فعال نیست', () => {
+  const c = cds([100, 100, 110, 120, 132, 132]); c[1].low = 90;
+  const r = X.backtest({ sig: { longEntry: sig(6, [1]), shortEntry: sig(6, [3]), shortExit: sig(6, [4]) }, sl: 5, tp: 0, fee: 0 }, c, { closeExec: true });
+  assert.equal(r.trades.length, 2);
+  assert.equal(r.trades[0].exitIdx, 3); assert.equal(r.trades[0].reason, 'signal');
+  assert.equal(r.trades[1].dir, -1); assert.equal(r.trades[1].entryIdx, 3); assert.equal(r.trades[1].entry, 120);
+});
+test('استراتژی Close vs BB Mid و RSI x RSI-MA با closeExec روی کندل کراس ثبت می‌شوند', () => {
+  // قیمت نزولی بعد صعودی تا کراس کلوز با باند میانی و کراس RSI با میانگینش رخ دهد
+  const closes = [];
+  for (let i = 0; i < 40; i++) closes.push(100 - i * 0.5);
+  for (let i = 0; i < 40; i++) closes.push(80.5 + i * 0.8);
+  const c = closes.map((v, i) => ({ time: 1000 + i * 14400, open: i ? closes[i - 1] : v, high: Math.max(v, i ? closes[i - 1] : v) + 0.1, low: Math.min(v, i ? closes[i - 1] : v) - 0.1, close: v, volume: 1 }));
+  const bb = X.runScript({ name: 'bb', params: {}, code: "strategy('Close vs BB Mid', { fee: 0 }); const b = ta.bb(close, 20, 2); longEntry(ta.crossover(close, b.mid)); longExit(ta.crossunder(close, b.mid));" }, c);
+  assert.equal(bb.error, null);
+  const crossIdx = bb.sig.longEntry.findIndex(Boolean);
+  assert.ok(crossIdx > 0);
+  const btNew = X.backtest(bb, c, { closeExec: true });
+  assert.equal(btNew.trades[0].entryIdx, crossIdx);
+  assert.equal(btNew.trades[0].entry, c[crossIdx].close);
+  const btOld = X.backtest(bb, c);
+  assert.equal(btOld.trades[0].entryIdx, crossIdx + 1);
+  assert.equal(btOld.trades[0].entry, c[crossIdx + 1].open);
+  const rsi = X.runScript({ name: 'rsi', params: {}, code: "strategy('RSI x RSI-MA', { fee: 0 }); const r = ta.rsi(close, 14); const m = ta.sma(r, 9); longEntry(ta.crossover(r, m)); longExit(ta.crossunder(r, m));" }, c);
+  assert.equal(rsi.error, null);
+  const rCross = rsi.sig.longEntry.findIndex(Boolean);
+  assert.ok(rCross > 0);
+  const btRsi = X.backtest(rsi, c, { closeExec: true });
+  assert.equal(btRsi.trades[0].entryIdx, rCross);
+  assert.equal(btRsi.trades[0].entry, c[rCross].close);
+});
+test('sanitizeSettings: btCloseExec پیش‌فرض خاموش و فقط boolean قبول است', () => {
+  assert.equal(X.sanitizeSettings({}).btCloseExec, false);
+  assert.equal(X.sanitizeSettings({ btCloseExec: true }).btCloseExec, true);
+  assert.equal(X.sanitizeSettings({ btCloseExec: 'yes' }).btCloseExec, false);
+});

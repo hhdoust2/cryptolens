@@ -67,7 +67,8 @@ function runScript(sc, candles) {
   return res;
 }
 
-function backtest(r, candles) {
+function backtest(r, candles, opts) {
+  const closeExec = !!(opts && opts.closeExec);
   const n = candles.length, s = r.sig, fee = r.fee / 100;
   const sg = (k, i) => !!(s[k] && s[k][i]);
   let pos = 0, entryPx = 0, entryIdx = 0, eq = 1, pend = {};
@@ -78,13 +79,13 @@ function backtest(r, candles) {
     if (!forced) markers.push({ time: candles[i].time, position: pos > 0 ? 'aboveBar' : 'belowBar', color: '#ffc107', shape: 'circle', text: 'X' });
     pos = 0;
   };
-  const enter = (i, dir) => {
-    pos = dir; entryPx = candles[i].open; entryIdx = i;
+  const enter = (i, dir, px) => {
+    pos = dir; entryPx = px != null ? px : candles[i].open; entryIdx = i;
     markers.push({ time: candles[i].time, position: dir > 0 ? 'belowBar' : 'aboveBar', color: dir > 0 ? '#26a69a' : '#ef5350', shape: dir > 0 ? 'arrowUp' : 'arrowDown', text: dir > 0 ? 'L' : 'S' });
   };
   for (let i = 0; i < n; i++) {
     const c = candles[i];
-    if (i > 0) {   // سیگنال کندل قبل، در قیمت باز این کندل اجرا میشه
+    if (!closeExec && i > 0) {   // حالت پیش‌فرض: سیگنال کندل قبل، در قیمت باز این کندل اجرا میشه
       if (pos > 0 && (pend.lx || pend.se)) close(i, c.open, 'signal');
       else if (pos < 0 && (pend.sx || pend.le)) close(i, c.open, 'signal');
       if (pos === 0) { if (pend.le) enter(i, 1); else if (pend.se) enter(i, -1); }
@@ -93,6 +94,11 @@ function backtest(r, candles) {
       const slPx = r.sl ? entryPx * (1 - pos * r.sl / 100) : null, tpPx = r.tp ? entryPx * (1 + pos * r.tp / 100) : null;
       if (pos > 0) { if (slPx != null && c.low <= slPx) close(i, Math.min(slPx, c.open), 'SL'); else if (tpPx != null && c.high >= tpPx) close(i, Math.max(tpPx, c.open), 'TP'); }
       else { if (slPx != null && c.high >= slPx) close(i, Math.max(slPx, c.open), 'SL'); else if (tpPx != null && c.low <= tpPx) close(i, Math.min(tpPx, c.open), 'TP'); }
+    }
+    if (closeExec) {   // اجرای سیگنال در کلوز همان کندل: سیگنال با کلوز این کندل مشخص شده و با همان قیمت کلوز اجرا/ثبت میشه
+      if (pos > 0 && (sg('longExit', i) || sg('shortEntry', i))) close(i, c.close, 'signal');
+      else if (pos < 0 && (sg('shortExit', i) || sg('longEntry', i))) close(i, c.close, 'signal');
+      if (pos === 0) { if (sg('longEntry', i)) enter(i, 1, c.close); else if (sg('shortEntry', i)) enter(i, -1, c.close); }
     }
     curve[i] = pos !== 0 ? eq * (1 + pos * (c.close / entryPx - 1) - fee) : eq;
     pend = { le: sg('longEntry', i), lx: sg('longExit', i), se: sg('shortEntry', i), sx: sg('shortExit', i) };
@@ -132,7 +138,7 @@ function renderCustom(candles, times) {
     const r = runScript(sc, candles);
     scriptInfo[sc.id] = { kind: r.kind, inputs: r.inputs, error: r.error };
     if (r.error) return;
-    if (r.kind === 'strategy') { const bt = backtest(r, lastCandles.length === candles.length ? lastCandles : candles); bt.title = r.title; btResults[sc.id] = bt; markers.push(...bt.markers); }
+    if (r.kind === 'strategy') { const bt = backtest(r, lastCandles.length === candles.length ? lastCandles : candles, { closeExec: S.btCloseExec }); bt.title = r.title; btResults[sc.id] = bt; markers.push(...bt.markers); }
     if (!r.plots.length) return;
     if (r.overlay) {
       r.plots.forEach(pl => {
@@ -146,6 +152,7 @@ function renderCustom(candles, times) {
   candleSeries.setMarkers(markers.map(m => ({ ...m, time: dt(m.time) })).sort((a, b) => a.time - b.time));
 }
 
+function updBtCloseExec(on) { S.btCloseExec = !!on; onIndChange(); }
 function updScript(id, on) { const sc = S.customIndicators.find(s => s.id === id); if (sc) { sc.on = !!on; onIndChange(); } }
 function updParam(id, name, val) {
   const sc = S.customIndicators.find(s => s.id === id), inp = ((scriptInfo[id] || {}).inputs || []).find(x => x.name === name);
@@ -190,7 +197,7 @@ function btReport() {
         <div>بیشترین افت<b class="bt-dn">-${st.maxDD.toFixed(2)}%</b></div><div>بهترین${pc(st.best)}</div><div>بدترین${pc(st.worst)}</div>
       </div>${sparkline(b.curve)}
       <div class="bt-tbl"><table><tr><th>#</th><th>جهت</th><th>ورود</th><th>خروج</th><th>علت</th><th>سود</th></tr>${rows}</table></div></div>`;
-  }).join('') + `<p class="no-data">ورود در قیمت باز کندل بعد از سیگنال، کارمزد هر طرف طبق strategy(…,{fee}) ؛ نتیجه‌ی گذشته تضمین آینده نیست.</p></div>`;
+  }).join('') + `<p class="no-data">${S.btCloseExec ? 'ورود/خروج سیگنالی در کلوز همان کندلِ سیگنال' : 'ورود در قیمت باز کندل بعد از سیگنال'}، کارمزد هر طرف طبق strategy(…,{fee}) ؛ نتیجه‌ی گذشته تضمین آینده نیست.</p></div>`;
 }
 function candles0(i) { return lastCandles[i] ? lastCandles[i].time : 0; }
 

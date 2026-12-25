@@ -132,7 +132,7 @@ function defaultSettings() {
     mfi:   { on: false, period: 14, w: 1.5, lineColors: defaultLineColors('mfi') },
     paneOrder: [],
     watchlist: { open: false, pinned: false, sort: 'default', hidden: [] },
-    customIndicators: []
+    customIndicators: [], btCloseExec: false
   };
 }
 let S = defaultSettings();
@@ -216,6 +216,7 @@ function sanitizeSettings(raw, imported) {
   o.roc = { on: toBool(ro.on, false), period: toInt(ro.period, 9, 1, 500), w: toWidth(ro.w, 1.5), lineColors: sanitizeLineColors('roc', ro.lineColors) };
   o.adx = { on: toBool(ad.on, false), period: toInt(ad.period, 14, 2, 100), w: toWidth(ad.w, 2), lineColors: sanitizeLineColors('adx', ad.lineColors) };
   o.customIndicators = sanitizeScripts(raw.customIndicators, imported);
+  o.btCloseExec = toBool(raw.btCloseExec, false);
   const wl = raw.watchlist || {};
   o.watchlist = { open: toBool(wl.open, false), pinned: toBool(wl.pinned, false), sort: ['default', 'change', 'volume'].includes(wl.sort) ? wl.sort : 'default',
     hidden: Array.isArray(wl.hidden) ? [...new Set(wl.hidden.filter(s => typeof s === 'string' && SYMBOL_RE.test(s.toUpperCase())).map(s => s.toUpperCase()))].slice(0, 50) : [] };
@@ -293,7 +294,7 @@ function restoreFromFile(inp) {
 }
 function resetSettings() {
   if (!confirm('تنظیمات اندیکاتورهای آماده به پیش‌فرض برگردد؟ (اسکریپت‌ها، رسم‌ها و ارزهای ذخیره‌شده حفظ می‌شوند)')) return;
-  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, drawWidth: S.drawWidth, fibLevels: S.fibLevels, fibColors: S.fibColors, showCountdown: S.showCountdown, showHighLow: S.showHighLow, haRealPrice: S.haRealPrice, paneH: S.paneH, lockChart: S.lockChart, lockIndicators: S.lockIndicators, customIndicators: S.customIndicators };
+  const keep = { symbol: S.symbol, iv: S.iv, limit: S.limit, magnet: S.magnet, drawColor: S.drawColor, drawWidth: S.drawWidth, fibLevels: S.fibLevels, fibColors: S.fibColors, showCountdown: S.showCountdown, showHighLow: S.showHighLow, haRealPrice: S.haRealPrice, paneH: S.paneH, lockChart: S.lockChart, lockIndicators: S.lockIndicators, customIndicators: S.customIndicators, btCloseExec: S.btCloseExec };
   S = sanitizeSettings(Object.assign(defaultSettings(), keep));
   saveSettings(); applyIndicatorVisibility(); if (typeof refreshToolbar === 'function') refreshToolbar();
   if (lastCandles.length) renderAll(false);

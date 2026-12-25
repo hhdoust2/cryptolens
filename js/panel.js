@@ -139,7 +139,8 @@ function renderPanel() {
       ${paneRow('mfi', 'MFI', fld('mfi', 'period', 'دوره', 'min="2" max="300"'))}
       <div class="ind-row sub"><span class="no-data">جابجایی پنل‌ها: با ▲ ▼ روی عنوان هر پنل در چارت.</span></div>
     </div>
-    <div class="ind-sec"><h4>اسکریپت‌های من (اندیکاتور و استراتژی با کد)</h4>${scRows}
+    <div class="ind-sec"><h4>اسکریپت‌های من (اندیکاتور و استراتژی با کد)</h4>
+      <div class="ind-row sub"><label><input type="checkbox" ${S.btCloseExec ? 'checked' : ''} onchange="updBtCloseExec(this.checked)"> اجرای سیگنال در کلوز همان کندل (بک‌تست)</label><span class="no-data">خاموش = ورود در باز کندل بعد از سیگنال (پیش‌فرض)؛ روشن = ورود/خروج روی همان کندل سیگنال با قیمت کلوزش</span></div>${scRows}
       <div class="ind-add">
         <button onclick="openEditor(null,'ema_cross')">+ اندیکاتور جدید</button>
         <button onclick="openEditor(null,'strat_ema')">+ استراتژی جدید</button>
